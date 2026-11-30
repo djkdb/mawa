@@ -13,6 +13,7 @@ import { RunManager } from './agent/run-manager.js';
 import { JarvisStore } from './jarvis/store.js';
 import { trackerRoutes } from './jarvis/tracker-routes.js';
 import { runBrief, type BriefContributor } from './jarvis/brief.js';
+import { DEFAULT_NOTICE_KEYWORDS, noticesContributor } from './jarvis/notices.js';
 
 export interface AppDeps {
   config: AppConfig;
@@ -41,7 +42,8 @@ export async function createDeps(config: AppConfig): Promise<AppDeps> {
   const runs = new RunManager(config, oauth, runStore, audit);
   const jarvis = new JarvisStore(config.jarvis.storePath, config.encryptionKey);
   await jarvis.load();
-  return { config, oauth, runs, store, jarvis, briefContributors: [] };
+  runs.noticeSources = () => jarvis.get().noticeSources ?? [];
+  return { config, oauth, runs, store, jarvis, briefContributors: [noticesContributor(runs, jarvis)] };
 }
 
 const RunBody = z.object({ prompt: z.string().trim().min(1).max(2000), mode: AgentModeSchema.optional(), policy: DataPolicySchema.partial().optional(), /** Demo mode only: whose synthetic week (student | worker). */ persona: z.enum(['student', 'worker']).optional() });
@@ -112,6 +114,14 @@ export function createApp(deps: AppDeps) {
 
   /** The assistant: where briefs go, when, and the last one sent. Never returns the webhook URL. */
   app.get('/api/jarvis', (c) => c.json({ briefTimes: config.jarvis.briefTimes, discord: Boolean(config.jarvis.discordWebhook), persistent: deps.jarvis.persistent, lastBrief: deps.jarvis.get().lastBrief ?? null }));
+  const Boards = z.object({ sources: z.array(z.object({ name: z.string().trim().min(1).max(30), url: z.url().refine((u) => /^https?:\/\//.test(u), 'http(s) only') })).max(10), keywords: z.array(z.string().trim().min(1).max(20)).max(30).optional() });
+  app.get('/api/jarvis/notices', (c) => c.json({ sources: deps.jarvis.get().noticeSources ?? [], keywords: deps.jarvis.get().noticeKeywords ?? DEFAULT_NOTICE_KEYWORDS }));
+  app.put('/api/jarvis/notices', async (c) => {
+    const body = Boards.safeParse(await c.req.json().catch(() => ({})));
+    if (!body.success) return c.json({ error: '게시판 이름과 http(s) 주소가 필요해요 (최대 10개)', issues: body.error.issues }, 400);
+    await deps.jarvis.update((s) => { s.noticeSources = body.data.sources; if (body.data.keywords) s.noticeKeywords = body.data.keywords; });
+    return c.json({ ok: true });
+  });
   const BriefBody = z.object({ kind: z.enum(['morning', 'evening', 'weekly']).default('morning'), send: z.boolean().default(true) });
   app.post('/api/jarvis/brief', async (c) => {
     const body = BriefBody.safeParse(await c.req.json().catch(() => ({})));

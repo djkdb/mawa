@@ -24,6 +24,8 @@ export interface StartRunInput {
 export class RunManager {
   private emitter = new EventEmitter();
   private llm: LLMProvider;
+  /** Notice boards from the assistant's store (set by createDeps). */
+  noticeSources: () => Array<{ name: string; url: string }> = () => [];
   /** Append-only, hash-chained audit of every run; written by the server, not rebuilt for display. */
   readonly audit: ChainedAuditLog<AuditRow>;
 
@@ -58,7 +60,7 @@ export class RunManager {
 
   /** Which servers would run in each mode, and why some are unavailable. */
   async availableServers(mode: AgentMode, persona?: 'student' | 'worker'): Promise<{ servers: McpServerSpec[]; skipped: Array<{ id: McpServerId; reason: string }> }> {
-    const all: McpServerId[] = persona === 'worker' ? ['github', 'gmail', 'calendar'] : ['github', 'gmail', 'calendar', 'lms'];
+    const all: McpServerId[] = persona === 'worker' ? ['github', 'gmail', 'calendar'] : ['github', 'gmail', 'calendar', 'lms', 'notices'];
     if (mode === 'demo') return { servers: all.map((id) => ({ id, command: process.execPath, args: [SERVER_ENTRY(id)] })), skipped: [] };
 
     const servers: McpServerSpec[] = [];
@@ -93,6 +95,10 @@ export class RunManager {
     const lms = this.oauth.status('lms') === 'connected' ? this.oauth.token('lms') : null;
     if (lms) servers.push({ id: 'lms', command: process.execPath, args: [SERVER_ENTRY('lms')], env: { LMS_TOKEN: lms.accessToken, LMS_BASE_URL: this.config.lms.baseUrl } });
     else skipped.push({ id: 'lms', reason: 'eCampus not connected' });
+    // School notice boards the user added in the app (public pages; no token).
+    const boards = this.noticeSources();
+    if (boards.length) servers.push({ id: 'notices', command: process.execPath, args: [SERVER_ENTRY('notices')], env: { NOTICE_SOURCES: JSON.stringify(boards) } });
+    else skipped.push({ id: 'notices', reason: 'No notice boards added' });
     return { servers, skipped };
   }
 
@@ -128,6 +134,7 @@ export class RunManager {
       gmail: [['search_emails', { query: 'in:inbox', limit: 5 }]],
       calendar: [['get_upcoming_events', { days: 14, limit: 10 }]],
       lms: [['get_courses', {}], ['get_upcoming_deadlines', { days: 30 }], ['get_assignments', { days: 30 }]],
+      notices: [['list_boards', {}], ['get_notices', { days: 14 }]],
     };
     const executor = new McpToolExecutor({ servers: [spec], mode: 'real', clientName: 'mawa-api-test' });
     const calls: Array<{ tool: string; ok: boolean; summary?: string; count?: number; error?: string }> = [];

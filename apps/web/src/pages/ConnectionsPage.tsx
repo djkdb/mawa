@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import type { AgentEvent, McpServerId } from '@mawa/shared';
 import catalog from '@mawa/shared/demo/mcp-catalog.json';
 import { McpConnections } from '../components/McpConnections.js';
+import { NoticeBoards } from '../components/NoticeBoards.js';
 import { WireRow } from '../components/McpWire.js';
 import { IS_DEMO_BUILD, getClient, type Status } from '../lib/client.js';
 import { DEFAULT_SCOPES, SCOPE_MEANING, SERVER_COLOR, SERVER_NAME, TOOL_DESC_KO } from '../lib/copy.js';
@@ -109,6 +110,7 @@ export function ConnectionsPage({ status, events, onDisconnect, onConnected }: {
       <div className="min-w-0">
         <McpConnections status={status} events={events} onDisconnect={onDisconnect} onConnectLms={() => setLmsOpen(true)} />
         {(lmsOpen || (IS_DEMO_BUILD && persona().servers.includes('lms'))) && <LmsConnect status={status} onConnected={() => { setLmsOpen(false); onConnected?.(); }} />}
+        <NoticeBoards />
         <section aria-labelledby="scopes-heading" className="surface mt-4 p-5">
           <h2 id="scopes-heading" className="text-[15px] font-semibold">연결할 때 요청하는 권한</h2>
           <p className="mt-0.5 text-[13px] text-text-3">연결 버튼을 누르기 전에 확인하세요. 토큰은 서버에만 저장되고 브라우저로 오지 않습니다.</p>

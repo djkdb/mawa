@@ -11,21 +11,26 @@ type Mail = { sourceId: string; subject: string; from: string; date: string; sni
 type Ev = { sourceId: string; title: string; start: string; description?: string | null };
 
 /** Read mail and calendar, run the rules, keep suggestions the user has not handled. */
-export async function scanTracker(runs: RunManager, store: JarvisStore, now = runs.mode === 'demo' ? new Date(DEMO_NOW) : new Date()): Promise<{ found: number; read: { gmail: number; calendar: number }; sources: string[] }> {
-  const { emails, events, sources } = await runs.withSources(['gmail', 'calendar'], async (call, connected) => {
+export async function scanTracker(runs: RunManager, store: JarvisStore, now = runs.mode === 'demo' ? new Date(DEMO_NOW) : new Date()): Promise<{ found: number; read: { gmail: number; calendar: number; notices: number }; sources: string[] }> {
+  const { emails, events, sources } = await runs.withSources(['gmail', 'calendar', 'notices'], async (call, connected) => {
     const mail = await call('gmail', 'search_emails', { query: TRACKER_QUERY, since: new Date(now.getTime() - 60 * 86_400_000).toISOString(), limit: 50 });
     const cal = await call('calendar', 'get_upcoming_events', { days: 30, limit: 50 });
-    return { emails: (Array.isArray(mail?.data) ? mail.data : []) as Mail[], events: (Array.isArray(cal?.data) ? cal.data : []) as Ev[], sources: connected };
+    const nts = await call('notices', 'get_notices', { days: 30, limit: 50 });
+    // A school notice reads like a mail from its board; the [말머리] is dropped so the title is the post's.
+    const noticeRows = ((Array.isArray(nts?.data) ? nts.data : []) as Array<{ sourceId: string; board: string; title: string; date: string; url: string }>)
+      .map((n) => ({ sourceId: n.sourceId, subject: n.title.replace(/^\s*\[[^\]]{1,10}\]\s*/, ''), from: `${n.board} 공지`, date: n.date, snippet: n.title, url: n.url }));
+    return { emails: [...((Array.isArray(mail?.data) ? mail.data : []) as Mail[]), ...noticeRows], events: (Array.isArray(cal?.data) ? cal.data : []) as Ev[], sources: connected };
   });
   const s = store.get();
-  const suggestions = detectSuggestions({ emails, events, items: s.items, handled: new Set(s.handled), now });
+  const suggestions = detectSuggestions({ emails, events, items: s.items, handled: new Set(s.handled), now })
+    .map((x) => (x.evidence.sourceId.startsWith('notices:') && !x.updates ? { ...x, title: x.evidence.subject.replace(/\s*\(([^)]*까지|[^)]*마감)\)\s*$/, '').trim(), why: `학교 공지 (${x.evidence.from.replace(/ 공지$/, '')})` } : x));
   await store.update((st) => {
     const keep = new Map(st.suggestions.map((x) => [x.id, x]));
     for (const x of suggestions) keep.set(x.id, x);
     st.suggestions = [...keep.values()].filter((x) => !st.handled.includes(x.evidence.sourceId)).slice(-100);
     st.lastScanAt = now.toISOString();
   });
-  return { found: suggestions.length, read: { gmail: emails.length, calendar: events.length }, sources };
+  return { found: suggestions.length, read: { gmail: emails.filter((e) => !e.sourceId.startsWith('notices:')).length, calendar: events.length, notices: emails.filter((e) => e.sourceId.startsWith('notices:')).length }, sources };
 }
 
 const Patch = TrackerItemInputSchema.partial();
@@ -84,7 +89,7 @@ export function trackerRoutes(app: Hono, runs: RunManager, store: JarvisStore) {
         result = { ...target, stage: nextStage, dates, sources: [...new Set([...target.sources, sug.evidence.sourceId])], updatedAt: new Date().toISOString() };
         s.items = s.items.map((i) => (i.id === target.id ? result! : i));
       } else {
-        result = store.newItem({ kind: sug.kind, title, stage, dates: sug.dates, ...(sug.category ? { category: sug.category } : {}), ...(sug.evidence.url ? { url: sug.evidence.url } : {}) }, sug.evidence.from === '캘린더' ? 'calendar' : 'gmail', [sug.evidence.sourceId]);
+        result = store.newItem({ kind: sug.kind, title, stage, dates: sug.dates, ...(sug.category ? { category: sug.category } : {}), ...(sug.evidence.url ? { url: sug.evidence.url } : {}) }, sug.evidence.sourceId.startsWith('notices:') ? 'notice' : sug.evidence.from === '캘린더' ? 'calendar' : 'gmail', [sug.evidence.sourceId]);
         s.items.push(result);
       }
       s.handled.push(sug.evidence.sourceId);

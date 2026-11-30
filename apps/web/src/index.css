@@ -21,6 +21,7 @@
   --color-gmail: #fb7185;
   --color-calendar: #2dd4bf;
   --color-lms: #a3e635;
+  --color-notices: #fbbf24;
   --color-cat-task: #93c5fd;
   --color-cat-team: #c084fc;
   --color-cat-dev: #93a4ff;
@@ -50,7 +51,7 @@
     --color-text: #111827; --color-text-2: #3f4a5a; --color-text-3: #5f6b7c;
     --color-accent: #1d4ed8; --color-accent-2: #dbe7ff; --color-accent-strong: #2563eb;
     --color-ok: #047857; --color-caution: #b45309; --color-warn: #92400e; --color-danger: #be123c; --color-inferred: #7e22ce;
-    --color-github: #4f5bd5; --color-gmail: #e11d48; --color-calendar: #0f766e; --color-lms: #4d7c0f;
+    --color-github: #4f5bd5; --color-gmail: #e11d48; --color-calendar: #0f766e; --color-lms: #4d7c0f; --color-notices: #b45309;
     --color-cat-task: #1d4ed8; --color-cat-team: #7e22ce; --color-cat-dev: #4f46e5; --color-cat-meet: #0f766e; --color-cat-job: #b45309; --color-cat-study: #4d7c0f; --color-cat-school: #be185d; --color-cat-security: #be123c; --color-cat-other: #475569;
     --color-pr-open: #047857; --color-pr-merged: #7e22ce; --color-pr-closed: #64748b; --color-issue: #b45309;
     --color-pri-high: #e11d48; --color-pri-medium: #d97706; --color-pri-low: #94a3b8;

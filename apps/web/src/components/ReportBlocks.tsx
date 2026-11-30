@@ -104,7 +104,7 @@ function OverviewBlock({ section, ctx }: { section: ReportSection; ctx: BlockCtx
   const servers = ['github', 'gmail', 'calendar', 'lms'] as const;
   const start = new Date(report.period.start).getTime();
   const days = Array.from({ length: 7 }, (_, i) => kstDay(new Date(start + i * 86_400_000 + 12 * 3_600_000).toISOString()));
-  const perDay = new Map(days.map((d) => [d, { github: 0, gmail: 0, calendar: 0, lms: 0 }]));
+  const perDay = new Map(days.map((d) => [d, { github: 0, gmail: 0, calendar: 0, lms: 0, notices: 0 }]));
   for (const s of report.sources) {
     if (!s.timestamp || kindOf(s) === 'repo') continue;
     const bucket = perDay.get(kstDay(s.timestamp));

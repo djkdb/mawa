@@ -45,7 +45,7 @@ export function periodKo(p: { start: string; end: string }): string {
   return `${day(p.start)} – ${day(new Date(new Date(p.end).getTime() - 1).toISOString())}`;
 }
 
-export const SERVER_NAME: Record<McpServerId, string> = { github: 'GitHub', gmail: 'Gmail', calendar: 'Google Calendar', lms: 'eCampus' };
+export const SERVER_NAME: Record<McpServerId, string> = { github: 'GitHub', gmail: 'Gmail', calendar: 'Google Calendar', lms: 'eCampus', notices: '학교 공지' };
 export const SOURCE_TYPE_NAME: Record<Source['type'], string> = SERVER_NAME;
 export const KIND_NAME: Record<string, string> = { commit: '커밋', pr: 'PR', issue: '이슈', repo: '저장소', msg: '이메일', event: '일정', due: 'eCampus 마감', assign: '과제', course: '과목' };
 
@@ -75,6 +75,8 @@ export const TOOL_VERB: Record<string, [running: string, done: string]> = {
   get_courses: ['수강 과목을 가져오는 중', '수강 과목 확인'],
   get_upcoming_deadlines: ['eCampus 마감을 가져오는 중', 'eCampus 마감 확인'],
   get_assignments: ['과제 제출 상태를 확인하는 중', '과제 제출 상태 확인'],
+  get_notices: ['학교 공지를 읽는 중', '학교 공지 확인'],
+  list_boards: ['공지 게시판을 확인하는 중', '공지 게시판 확인'],
 };
 export function toolLabel(server: McpServerId, name: string, done: boolean): string {
   const v = TOOL_VERB[name];
@@ -90,6 +92,8 @@ export function summaryKo(summary: string): string {
   const repos = n(/(\d+) active repositories/); if (repos) return `활동 중인 저장소 ${repos}개`;
   const lmsDue = n(/(\d+) LMS deadlines/); if (lmsDue) return `eCampus 마감 ${lmsDue}건`;
   const asg = summary.match(/(\d+) assignments due, (\d+) not submitted/); if (asg) return `과제 ${asg[1]}개 · 미제출 ${asg[2]}개`;
+  const notices = summary.match(/(\d+) notices, (\d+) with a deadline/); if (notices) return `공지 ${notices[1]}건 · 마감 있는 것 ${notices[2]}건`;
+  const boards = summary.match(/(\d+)\/(\d+) boards readable/); if (boards) return `게시판 ${boards[2]}곳 중 ${boards[1]}곳 읽힘`;
   const courses = n(/(\d+) courses/); if (courses) return `수강 과목 ${courses}개`;
   const emails = n(/(\d+) (?:project-related )?emails/); if (emails) return `이메일 ${emails}건`;
   const upcoming = n(/(\d+) upcoming events/); if (upcoming) return `다가오는 일정 ${upcoming}건`;
@@ -107,8 +111,8 @@ export function dateKo(iso: string): string {
 }
 
 /** One hue per source, used for icons, chips, tiles and activity rows. */
-export const SERVER_COLOR: Record<McpServerId, string> = { github: 'var(--color-github)', gmail: 'var(--color-gmail)', calendar: 'var(--color-calendar)', lms: 'var(--color-lms)' };
-export const KIND_SERVER: Record<string, McpServerId> = { commit: 'github', pr: 'github', issue: 'github', repo: 'github', msg: 'gmail', event: 'calendar', due: 'lms', assign: 'lms', course: 'lms' };
+export const SERVER_COLOR: Record<McpServerId, string> = { github: 'var(--color-github)', gmail: 'var(--color-gmail)', calendar: 'var(--color-calendar)', lms: 'var(--color-lms)', notices: 'var(--color-notices)' };
+export const KIND_SERVER: Record<string, McpServerId> = { commit: 'github', pr: 'github', issue: 'github', repo: 'github', msg: 'gmail', event: 'calendar', due: 'lms', assign: 'lms', course: 'lms', post: 'notices' };
 
 export const TOOL_DESC_KO: Record<string, string> = {
   get_recent_commits: '기간 내 커밋을 최신순으로 가져옵니다. 최근 푸시된 저장소 전체 또는 지정한 저장소 하나.',

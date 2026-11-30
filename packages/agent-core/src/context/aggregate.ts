@@ -132,6 +132,10 @@ function normalize(call: ToolCall, row: unknown): ContextItem | null {
       title = str('title') ?? '';
       summary = `Course ${title} (${str('shortName')})`;
       break;
+    case 'post':
+      title = str('title') ?? '';
+      summary = `Notice [${str('board') ?? ''}] "${title}" posted ${str('date')}${str('due') ? `, deadline ${str('due')}` : ''}`;
+      break;
     case 'event':
       title = str('title') ?? '';
       summary = `Event "${title}" ${str('start')} → ${str('end')}${str('location') ? ` @ ${str('location')}` : ''}${str('description') ? `: ${str('description')}` : ''}`;

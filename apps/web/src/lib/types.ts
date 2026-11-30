@@ -92,8 +92,11 @@ export interface TrackerApi {
 
 export interface JarvisStatus { briefTimes: string[]; discord: boolean; persistent: boolean; lastBrief: { at: string; kind: string; text: string; discord: string } | null }
 /** Briefs: status and "send now". Demo: composed in the browser from the recorded run, never sent. */
+export interface NoticeBoards { sources: Array<{ name: string; url: string }>; keywords: string[] }
 export interface JarvisApi {
   status(): Promise<JarvisStatus>;
+  notices(): Promise<NoticeBoards>;
+  saveNotices(b: NoticeBoards): Promise<void>;
   brief(kind: 'morning' | 'evening' | 'weekly', send: boolean): Promise<{ text: string; sent: { discord: string }; runId: string | null }>;
 }
 

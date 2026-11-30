@@ -1,0 +1,7 @@
+[
+  { "sourceId": "notices:post:demo0001", "board": "학사 (샘플)", "title": "2027학년도 1학기 수강신청 일정 안내 (예비수강신청 10월 13일 ~ 10월 15일)", "date": { "$daysAgo": 1, "$time": "10:00" }, "url": "https://example.invalid/notice/1", "due": { "$daysAgo": -10, "$time": "09:00" } },
+  { "sourceId": "notices:post:demo0002", "board": "장학 (샘플)", "title": "2026-2 국가장학금 2차 신청 안내 (10월 10일 18시 마감)", "date": { "$daysAgo": 2, "$time": "09:30" }, "url": "https://example.invalid/notice/2", "due": { "$daysAgo": -7, "$time": "18:00" } },
+  { "sourceId": "notices:post:demo0003", "board": "소프트웨어학부 (샘플)", "title": "[공모전] 2026 공공데이터 활용 아이디어 공모전 참가자 모집 (10월 12일까지)", "date": { "$daysAgo": 3, "$time": "14:00" }, "url": "https://example.invalid/notice/3", "due": { "$daysAgo": -9, "$time": "23:59" } },
+  { "sourceId": "notices:post:demo0004", "board": "소프트웨어학부 (샘플)", "title": "[채용] 동계 SW 인턴십 프로그램 참여 학생 모집", "date": { "$daysAgo": 4, "$time": "11:00" }, "url": "https://example.invalid/notice/4", "due": null },
+  { "sourceId": "notices:post:demo0005", "board": "학사 (샘플)", "title": "중앙도서관 시험기간 연장 개관 안내", "date": { "$daysAgo": 5, "$time": "16:00" }, "url": "https://example.invalid/notice/5", "due": null }
+]

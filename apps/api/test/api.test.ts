@@ -146,7 +146,7 @@ describe('real mode integrity', () => {
     const status = await (await app.request('/api/status')).json();
     expect(status.integrations.github.status).toBe('connected');
     expect(status.realMode.servers).toEqual(['github']);
-    expect(status.realMode.skipped.map((s: { id: string }) => s.id)).toEqual(['gmail', 'calendar', 'lms']);
+    expect(status.realMode.skipped.map((s: { id: string }) => s.id)).toEqual(['gmail', 'calendar', 'lms', 'notices']);
     expect(JSON.stringify(status)).not.toContain('invalid-token-for-test');
 
     const start = await app.request('/api/agent/run', { method: 'POST', body: JSON.stringify({ prompt: 'x', mode: 'real' }), headers: { 'content-type': 'application/json' } });

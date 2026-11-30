@@ -16,6 +16,10 @@ export interface JarvisState {
   noticesSeen: string[];
   lastScanAt?: string;
   lastBrief?: { at: string; kind: string; text: string; discord: string };
+  /** School notice boards (public list pages or RSS) the user added. */
+  noticeSources?: Array<{ name: string; url: string }>;
+  /** Words that make a new notice worth a brief line (besides a deadline within two weeks). */
+  noticeKeywords?: string[];
 }
 
 const empty = (): JarvisState => ({ items: [], suggestions: [], handled: [], briefsSent: [], noticesSeen: [] });

@@ -89,6 +89,8 @@ export const demoTracker: TrackerApi = {
 /** Demo briefs: composed here from the persona's default recorded report and this browser's tracker; nothing is sent. */
 export const demoJarvis: JarvisApi = {
   async status() { return { briefTimes: ['08:00', '22:00'], discord: false, persistent: false, lastBrief: null }; },
+  async notices() { return { sources: [{ name: '학사 (샘플)', url: 'https://example.invalid/demo-board' }, { name: '장학 (샘플)', url: 'https://example.invalid/demo-board' }, { name: '소프트웨어학부 (샘플)', url: 'https://example.invalid/demo-board' }], keywords: ['장학', '수강', '신청', '마감', '모집', '인턴', '공모전'] }; },
+  async saveNotices() { throw new Error('데모에서는 게시판을 바꿀 수 없어요'); },
   async brief(kind) {
     const s = read();
     const rec = RUNS.find((r) => r.id === persona().defaultRun) ?? RUNS[0];

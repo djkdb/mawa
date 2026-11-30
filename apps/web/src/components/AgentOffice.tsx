@@ -18,7 +18,10 @@ const W = 400;
 const H = 225;
 const CORRIDOR = 115;
 type Spot = { x: number; y: number };
-type RoomId = McpServerId | 'agent' | 'ai';
+/** School notices share the eCampus desk (both are 학사). */
+type Desk = Exclude<McpServerId, 'notices'>;
+const deskOf = (id: McpServerId): Desk => (id === 'notices' ? 'lms' : id);
+type RoomId = Desk | 'agent' | 'ai';
 type Room = { x: number; y: number; w: number; h: number; door: number; label: string; neon: string; sign: string };
 const TOP = { y: 22, h: 78 };
 const BOT = { y: 126, h: 95 };
@@ -31,7 +34,7 @@ const ROOMS: Record<RoomId, Room> = {
   agent: { x: COLS[1]!, ...BOT, w: 124, door: 200, label: '내 자리', neon: '#60a5fa', sign: 'HQ' },
   ai: { x: COLS[2]!, ...BOT, w: 124, door: 332, label: 'AI 회의실', neon: '#e879f9', sign: 'AI' },
 };
-const SEAT: Record<McpServerId, Spot> = { github: { x: 68, y: 70 }, gmail: { x: 200, y: 70 }, calendar: { x: 332, y: 70 }, lms: { x: 68, y: 178 } };
+const SEAT: Record<Desk, Spot> = { github: { x: 68, y: 70 }, gmail: { x: 200, y: 70 }, calendar: { x: 332, y: 70 }, lms: { x: 68, y: 178 } };
 const VISIT: Record<RoomId, Spot> = { github: { x: 84, y: 96 }, gmail: { x: 216, y: 96 }, calendar: { x: 348, y: 96 }, lms: { x: 86, y: 212 }, agent: { x: 200, y: 180 }, ai: { x: 312, y: 206 } };
 const DESKS: Array<{ x: number; y: number; w: number }> = [{ x: 46, y: 70, w: 46 }, { x: 178, y: 70, w: 46 }, { x: 310, y: 70, w: 46 }, { x: 46, y: 178, w: 46 }, { x: 168, y: 180, w: 64 }];
 const GUARD: Spot = { x: 352, y: 124 };
@@ -108,7 +111,7 @@ const DAY: Pal = { shell: '#cfd6e2', corr: ['#d9dfe8', '#d3d9e3'], runner: '#c3c
 let P: Pal = NIGHT;
 
 // ================================================================ static layer (rebuilt when the set of rooms changes)
-function buildStatic(present: Set<McpServerId>): HTMLCanvasElement {
+function buildStatic(present: Set<Desk>): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d')!;
@@ -229,7 +232,7 @@ type Particle = { x0: number; y0: number; to: Spot | 'agent'; t: number; dur: nu
 
 // ================================================================ director: events → actions
 type Bubble = { text: string; tone?: 'ok' | 'warn' | 'bad' | 'think' };
-type Actor = 'agent' | McpServerId | 'guard' | 'ai';
+type Actor = 'agent' | Desk | 'guard' | 'ai';
 type Say = Partial<Record<Actor, Bubble | null>>;
 type Fx = { from: RoomId | 'core' | 'agent'; to: 'agent' | 'core' | 'printer'; n: number; masked?: number };
 type Action = { ms: number; walkTo?: RoomId; carry?: number; active?: RoomId[]; say?: Say; print?: number; status?: string; fx?: Fx; scan?: boolean; count?: { calls?: number; masked?: number; sources?: number } };
@@ -245,7 +248,7 @@ const cut = (s: string, n = 34) => (s.length > n ? `${s.slice(0, n - 1)}…` : s
 export function actionsFor(e: AgentEvent): Action[] {
   switch (e.type) {
     case 'agent_run_started': return [{ ms: 1400, walkTo: 'agent', active: ['agent'], say: { agent: { text: `질문 받음 · ${cut(e.prompt, 24)}` } }, status: '질문을 받았습니다' }];
-    case 'mcp_server_connected': return [{ ms: 450, active: [e.server], say: { [e.server]: { text: `온라인 · ${e.serverInfo.name}`, tone: 'ok' } } as Say, status: `${ROOMS[e.server].label} 연결` }];
+    case 'mcp_server_connected': return [{ ms: 450, active: [deskOf(e.server)], say: { [deskOf(e.server)]: { text: `온라인 · ${e.serverInfo.name}`, tone: 'ok' } } as Say, status: `${ROOMS[deskOf(e.server)].label} 연결` }];
     case 'tool_discovered': return [{ ms: 700, say: { agent: { text: `도구 ${e.tools.length}개 확인` } }, status: `도구 ${e.tools.length}개를 확인했습니다` }];
     case 'llm_request': {
       const masked = e.maskedEmails + e.maskedPii;
@@ -258,13 +261,13 @@ export function actionsFor(e: AgentEvent): Action[] {
     case 'llm_response': return [{ ms: 1300, active: ['ai'], say: { ai: { text: e.toolCalls.length ? `필요: ${cut(e.toolCalls.map((c) => toolOf(c.name)).join(', '), 30)}` : '자료 충분해요', tone: 'ok' }, guard: null }, status: e.toolCalls.length ? `AI가 도구 ${e.toolCalls.length}개를 골랐습니다` : 'AI가 자료가 충분하다고 했습니다' }];
     case 'tool_call_started': {
       const verify = e.call.id.startsWith('verify_');
-      return [{ ms: 900, walkTo: e.call.server, active: [e.call.server], say: { agent: null, ai: null, [e.call.server]: { text: `${verify ? '누락 검사 · ' : ''}${toolOf(e.call.name)}…` } } as Say, status: `${ROOMS[e.call.server].label}: ${toolOf(e.call.name)}` }];
+      return [{ ms: 900, walkTo: deskOf(e.call.server), active: [deskOf(e.call.server)], say: { agent: null, ai: null, [deskOf(e.call.server)]: { text: `${verify ? '누락 검사 · ' : ''}${toolOf(e.call.name)}…` } } as Say, status: `${ROOMS[deskOf(e.call.server)].label}: ${toolOf(e.call.name)}` }];
     }
     case 'tool_call_completed': {
       const rows = Array.isArray(e.result.output.data) ? e.result.output.data.length : 1;
-      return [{ ms: 900, carry: 1, active: [e.call.server], fx: { from: e.call.server, to: 'agent', n: Math.min(10, Math.max(3, rows)) }, count: { calls: 1 }, say: { [e.call.server]: { text: cut(summaryKo(e.result.output.summary), 26), tone: 'ok' } } as Say }];
+      return [{ ms: 900, carry: 1, active: [deskOf(e.call.server)], fx: { from: deskOf(e.call.server), to: 'agent', n: Math.min(10, Math.max(3, rows)) }, count: { calls: 1 }, say: { [deskOf(e.call.server)]: { text: cut(summaryKo(e.result.output.summary), 26), tone: 'ok' } } as Say }];
     }
-    case 'tool_call_failed': return [{ ms: 1200, active: [e.call.server], say: { [e.call.server]: { text: `실패 · ${cut(e.result.error.message, 22)}`, tone: 'bad' } } as Say, status: `${ROOMS[e.call.server].label} 호출 실패` }];
+    case 'tool_call_failed': return [{ ms: 1200, active: [deskOf(e.call.server)], say: { [deskOf(e.call.server)]: { text: `실패 · ${cut(e.result.error.message, 22)}`, tone: 'bad' } } as Say, status: `${ROOMS[deskOf(e.call.server)].label} 호출 실패` }];
     case 'tool_call_denied': return [{ ms: 1300, scan: true, say: { guard: { text: `차단 · ${toolOf(e.call.name)}`, tone: 'bad' } }, status: `정책이 ${toolOf(e.call.name)} 호출을 막았습니다` }];
     case 'tool_call_adjusted': return [{ ms: 1000, say: { guard: { text: `범위 줄임 · ${cut(e.changes.join(', '), 20)}`, tone: 'warn' } } }];
     case 'policy_applied': return e.excluded.length || e.blockedTools.length ? [{ ms: 1100, scan: true, say: { guard: { text: `정책 적용 · 제외 ${e.excluded.length}건`, tone: 'warn' } } }] : [];
@@ -296,9 +299,9 @@ function infoOf(a: Actor, events: AgentEvent[]): { title: string; lines: string[
     const excluded = events.flatMap((e) => (e.type === 'policy_applied' ? e.excluded : [])).length;
     return { title: '보안 담당 · 데이터 정책', lines: [`리포트용 자료에서 가림 ${inReport}건 · 모든 요청 합계 ${masked}건 (같은 값이 여러 요청에 들어가면 요청마다 셉니다)`, `호출 차단 ${denied}건 · 제외 ${excluded}건`, '허용된 도구만 통과시키고, 메일 주소·개인정보를 가립니다.'] };
   }
-  const hello = events.find((e) => e.type === 'mcp_server_connected' && e.server === a);
+  const hello = events.find((e) => e.type === 'mcp_server_connected' && deskOf(e.server) === a);
   const tools = events.flatMap((e) => (e.type === 'tool_discovered' ? e.tools.filter((t) => t.server === a) : []));
-  const done = events.filter((e) => e.type === 'tool_call_completed' && e.call.server === a);
+  const done = events.filter((e) => e.type === 'tool_call_completed' && deskOf(e.call.server) === a);
   const lastDone = done.at(-1);
   return {
     title: `${NAME[a]} · ${hello && hello.type === 'mcp_server_connected' ? `${hello.serverInfo.name} v${hello.serverInfo.version}` : 'MCP 서버'}`,
@@ -358,7 +361,7 @@ export function AgentOffice({ events, live, servers, headingRef }: { events: Age
   const [log, setLog] = useState<string[]>([]);
   const [playing, setPlaying] = useState(true);
   const [picked, setPicked] = useState<Actor | null>(null);
-  const present = useMemo(() => new Set(servers), [servers]);
+  const present = useMemo(() => new Set(servers.map(deskOf)), [servers]);
   const presentKey = [...present].sort().join(',');
   const fresh = () => ({ queue: [] as Action[], fed: 0, current: null as Action | null, left: 0, agent: { ...VISIT.agent, path: [] } as Mover, say: {} as Say, active: new Set<RoomId>(), carry: 0, printed: 0, playing: true, scan: 0, particles: [] as Particle[], calls: 0, masked: 0, sources: 0, replaying: false, ended: false });
   const sim = useRef(fresh());
@@ -421,7 +424,7 @@ export function AgentOffice({ events, live, servers, headingRef }: { events: Age
     let raf = 0;
     let last = performance.now();
     let lastStatus = '';
-    const spot = (to: Fx['to'] | Fx['from'], s: typeof sim.current): Spot => (to === 'agent' ? { x: s.agent.x, y: s.agent.y - 10 } : to === 'core' ? { x: CORE.x, y: CORE.y - 14 } : to === 'printer' ? PRINTER : { x: SEAT[to as McpServerId]?.x ?? VISIT[to as RoomId].x, y: (SEAT[to as McpServerId]?.y ?? VISIT[to as RoomId].y) - 12 });
+    const spot = (to: Fx['to'] | Fx['from'], s: typeof sim.current): Spot => (to === 'agent' ? { x: s.agent.x, y: s.agent.y - 10 } : to === 'core' ? { x: CORE.x, y: CORE.y - 14 } : to === 'printer' ? PRINTER : { x: SEAT[to as Desk]?.x ?? VISIT[to as RoomId].x, y: (SEAT[to as Desk]?.y ?? VISIT[to as RoomId].y) - 12 });
 
     const frame = (now: number) => {
       const s = sim.current;
