@@ -49,6 +49,9 @@ export class RunManager {
     }
   }
 
+  /** The mode runs default to (AGENT_MODE). Demo servers live on the pinned demo clock. */
+  get mode(): AgentMode { return this.config.defaultMode; }
+
   get llmInfo() {
     return { provider: this.llm.id, model: this.llm.model };
   }
@@ -91,6 +94,25 @@ export class RunManager {
     if (lms) servers.push({ id: 'lms', command: process.execPath, args: [SERVER_ENTRY('lms')], env: { LMS_TOKEN: lms.accessToken, LMS_BASE_URL: this.config.lms.baseUrl } });
     else skipped.push({ id: 'lms', reason: 'eCampus not connected' });
     return { servers, skipped };
+  }
+
+  /**
+   * Read some sources directly (no model): start their MCP servers in the configured mode and hand
+   * an executor to `fn`. Used by the tracker scan and the brief. Servers exit when `fn` returns.
+   */
+  async withSources<T>(ids: McpServerId[], fn: (call: (server: McpServerId, name: string, input: Record<string, unknown>) => Promise<{ summary: string; data: unknown } | null>, connected: McpServerId[]) => Promise<T>, mode: AgentMode = this.config.defaultMode): Promise<T> {
+    const { servers } = await this.availableServers(mode);
+    const specs = servers.filter((s) => ids.includes(s.id));
+    const executor = new McpToolExecutor({ servers: specs, mode, clientName: 'mawa-jarvis' });
+    try {
+      return await fn(async (server, name, input) => {
+        if (!specs.some((s) => s.id === server)) return null;
+        const r = await executor.callTool({ id: `jarvis_${name}`, server, name, input });
+        return r.status === 'ok' ? r.output : null;
+      }, specs.map((s) => s.id));
+    } finally {
+      await executor.close().catch(() => {});
+    }
   }
 
   /**

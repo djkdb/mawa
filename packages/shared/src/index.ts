@@ -8,3 +8,4 @@ export * from './audit-chain.js';
 export * from './audit-rows.js';
 export * from './arg-policy.js';
 export * from './eval.js';
+export * from './tracker.js';

@@ -38,6 +38,12 @@ const EnvSchema = z.object({
   SESSION_ENCRYPTION_KEY: z.string().optional(),
   TOKEN_STORE_PATH: z.string().optional(),
   RUN_STORE_PATH: z.string().optional(),
+  /** The assistant's own state (trackers, sent briefs): encrypted like the run store. */
+  JARVIS_STORE_PATH: z.string().optional(),
+  /** Where briefs go. Discord: Server settings → Integrations → Webhooks → Copy URL. A secret: .env only. */
+  DISCORD_WEBHOOK_URL: z.string().optional(),
+  /** Brief times in Asia/Seoul, e.g. "08:00,22:00". "off" disables the schedule. */
+  JARVIS_BRIEF_TIMES: z.string().default('08:00,22:00'),
   LMS_BASE_URL: z.string().default('https://lms.chungbuk.ac.kr'),
   /** Hash-chained audit log (JSONL). Default: .tokens/audit.jsonl (git-ignored). */
   AUDIT_LOG_PATH: z.string().optional(),
@@ -61,6 +67,7 @@ export interface AppConfig {
   encryptionKey?: string;
   tokenStorePath: string;
   runStorePath: string;
+  jarvis: { storePath: string; discordWebhook?: string; briefTimes: string[] };
   auditLogPath: string;
   auditSigningKeyPath: string;
   /** The base policy every run starts from, and where it came from. */
@@ -93,10 +100,24 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     ...(e.SESSION_ENCRYPTION_KEY ? { encryptionKey: e.SESSION_ENCRYPTION_KEY } : {}),
     tokenStorePath: e.TOKEN_STORE_PATH ?? resolve(root, '.tokens', 'tokens.enc.json'),
     runStorePath: e.RUN_STORE_PATH ?? resolve(root, '.tokens', 'runs.enc.json'),
+    jarvis: {
+      storePath: e.JARVIS_STORE_PATH ?? resolve(root, '.tokens', 'jarvis.enc.json'),
+      ...(e.DISCORD_WEBHOOK_URL ? { discordWebhook: discordUrl(e.DISCORD_WEBHOOK_URL) } : {}),
+      briefTimes: e.JARVIS_BRIEF_TIMES.trim() === 'off' ? [] : e.JARVIS_BRIEF_TIMES.split(',').map((t) => t.trim()).filter((t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)),
+    },
     auditLogPath: e.AUDIT_LOG_PATH ?? resolve(root, '.tokens', 'audit.jsonl'),
     auditSigningKeyPath: e.AUDIT_SIGNING_KEY_PATH ?? (e.AUDIT_LOG_PATH ? `${e.AUDIT_LOG_PATH}.key.pem` : resolve(root, '.tokens', 'audit-signing-key.pem')),
     policy: loadPolicy(e.POLICY_PATH),
   };
+}
+
+/** A Discord webhook URL, or a test override on localhost; anything else is refused (the brief carries personal data). */
+export function discordUrl(raw: string): string {
+  const u = new URL(raw.trim());
+  const ok = (u.protocol === 'https:' && ['discord.com', 'discordapp.com', 'ptb.discord.com', 'canary.discord.com'].includes(u.hostname) && u.pathname.startsWith('/api/webhooks/'))
+    || (u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname));
+  if (!ok) throw new Error('DISCORD_WEBHOOK_URL must be a https://discord.com/api/webhooks/… URL');
+  return u.toString();
 }
 
 /** Tokens are sent to these hosts, so an override must be https, or plain http only on this machine. */

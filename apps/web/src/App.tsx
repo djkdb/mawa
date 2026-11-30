@@ -19,6 +19,7 @@ import { ConnectionsPage } from './pages/ConnectionsPage.js';
 import { HomePage } from './pages/HomePage.js';
 import { RunsPage } from './pages/RunsPage.js';
 import { SettingsPage } from './pages/SettingsPage.js';
+import { TrackerPage } from './pages/TrackerPage.js';
 
 export default function App() {
   const [status, setStatus] = useState<Status | null>(null);
@@ -125,6 +126,7 @@ export default function App() {
           )}
         </div>
       )}
+      {route === 'tracker' && <TrackerPage />}
       {route === 'runs' && <RunsPage key={pid} currentRunId={state.runId} refreshKey={state.events.length + (state.runId?.length ?? 0) + (state.phase === 'completed' ? 1 : 0)} />}
       {route === 'audit' && <AuditPage key={pid} />}
       {route === 'connections' && <ConnectionsPage status={status} events={state.events} onDisconnect={(p) => getClient().disconnect(p).then(refresh)} onConnected={() => { setNotice('eCampus 연결됨'); void refresh(); }} />}

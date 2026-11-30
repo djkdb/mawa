@@ -10,9 +10,12 @@ import type { AppConfig } from './config.js';
 import { ChainedAuditLog, MemoryRunStore, loadOrCreateSigner, type RunStore } from '@mawa/agent-core';
 import { EncryptedRunStore } from './agent/encrypted-run-store.js';
 import { RunManager } from './agent/run-manager.js';
+import { JarvisStore } from './jarvis/store.js';
+import { trackerRoutes } from './jarvis/tracker-routes.js';
 
 export interface AppDeps {
   config: AppConfig;
+  jarvis: JarvisStore;
   oauth: OAuthService;
   runs: RunManager;
   store: TokenStore;
@@ -33,7 +36,9 @@ export async function createDeps(config: AppConfig): Promise<AppDeps> {
   // Audit lines are signed with a key kept next to the token store (created on first start).
   const audit = new ChainedAuditLog<AuditRow>(config.auditLogPath, await loadOrCreateSigner(config.auditSigningKeyPath));
   const runs = new RunManager(config, oauth, runStore, audit);
-  return { config, oauth, runs, store };
+  const jarvis = new JarvisStore(config.jarvis.storePath, config.encryptionKey);
+  await jarvis.load();
+  return { config, oauth, runs, store, jarvis };
 }
 
 const RunBody = z.object({ prompt: z.string().trim().min(1).max(2000), mode: AgentModeSchema.optional(), policy: DataPolicySchema.partial().optional(), /** Demo mode only: whose synthetic week (student | worker). */ persona: z.enum(['student', 'worker']).optional() });
@@ -99,6 +104,8 @@ export function createApp(deps: AppDeps) {
       policy: { base: config.policy.base, source: config.policy.source === 'default' ? 'default' : 'file' },
     });
   });
+
+  trackerRoutes(app, runs, deps.jarvis);
 
   /** One source, real mode, a few read calls: what does it return right now? */
   app.post('/api/integrations/:id/test', async (c) => {

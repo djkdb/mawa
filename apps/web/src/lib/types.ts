@@ -1,4 +1,4 @@
-import type { AgentEvent, AgentMode, AuditRow, Chained, ChainCheck, DataPolicy, McpServerId, WeeklyWorkReport } from '@mawa/shared';
+import type { AgentEvent, AgentMode, AuditRow, Chained, ChainCheck, DataPolicy, McpServerId, TrackerItem, TrackerItemInput, TrackerSuggestion, WeeklyWorkReport } from '@mawa/shared';
 
 export type IntegrationStatus = 'not_configured' | 'disconnected' | 'connected';
 
@@ -78,7 +78,20 @@ export interface RunSubscription {
  */
 export interface SourceTest { id: McpServerId; ok: boolean; reason?: string; calls: Array<{ tool: string; ok: boolean; summary?: string; count?: number; error?: string }> }
 
+export interface TrackerState { items: TrackerItem[]; suggestions: TrackerSuggestion[]; lastScanAt: string | null; persistent: boolean }
+/** Internship / 공모전·대외활동 tracker. Demo: kept in this browser; API: the server's encrypted store. */
+export interface TrackerApi {
+  get(): Promise<TrackerState>;
+  create(input: TrackerItemInput): Promise<TrackerItem>;
+  patch(id: string, patch: Partial<TrackerItemInput>): Promise<TrackerItem>;
+  remove(id: string): Promise<void>;
+  scan(): Promise<{ found: number; read: { gmail: number; calendar: number }; sources: string[] }>;
+  accept(id: string, over?: { title?: string; stage?: string }): Promise<TrackerItem>;
+  dismiss(id: string): Promise<void>;
+}
+
 export interface AgentClient {
+  readonly tracker: TrackerApi;
   readonly kind: 'http' | 'demo';
   getStatus(): Promise<Status>;
   startRun(prompt: string, mode: AgentMode): Promise<StartRunResult>;

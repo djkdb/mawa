@@ -1,0 +1,87 @@
+import { DEMO_NOW, detectSuggestions, stagesOf, type TrackerItem, type TrackerItemInput } from '@mawa/shared';
+import demoRuns from '@mawa/shared/demo/demo-runs.json';
+import { persona } from './persona.js';
+import type { TrackerApi, TrackerState } from './types.js';
+
+/**
+ * The tracker in the browser-only demo: kept in this browser (per persona), seeded with one sample
+ * activity, and "메일에서 찾기" runs the same rules as the server over the mail and calendar data
+ * the recorded demo runs fetched. Nothing leaves the page.
+ */
+type Rec = { id: string; persona?: string; events: Array<{ type: string; call?: { server: string }; result?: { output?: { data?: unknown } } }> };
+const RUNS = (demoRuns as unknown as { runs: Rec[] }).runs;
+const key = () => `mawa.demo.tracker.${persona().data}`;
+const seed = (): TrackerState => ({
+  items: persona().data === 'worker' ? [] : [{
+    id: 'trk_demo1', kind: 'activity', title: '공공데이터 활용 아이디어 공모전 (샘플)', category: '공모전', stage: '지원 준비',
+    dates: [{ label: '마감', at: '2026-10-12T23:59:00+09:00' }], origin: 'manual', sources: [], createdAt: DEMO_NOW, updatedAt: DEMO_NOW,
+  }],
+  suggestions: [], lastScanAt: null, persistent: false,
+});
+const read = (): TrackerState & { handled: string[] } => { try { const v = localStorage.getItem(key()); if (v) return JSON.parse(v) as TrackerState & { handled: string[] }; } catch { /* storage unavailable */ } return { ...seed(), handled: [] }; };
+const write = (s: TrackerState & { handled: string[] }) => { try { localStorage.setItem(key(), JSON.stringify(s)); } catch { /* storage unavailable */ } };
+const now = () => new Date().toISOString();
+const id = () => `trk_${Math.random().toString(36).slice(2, 10)}`;
+
+function recordedRows(server: string) {
+  const rows = new Map<string, Record<string, unknown>>();
+  for (const r of RUNS) {
+    if ((r.persona ?? 'student') !== persona().data) continue;
+    for (const e of r.events) {
+      if (e.type !== 'tool_call_completed' || e.call?.server !== server) continue;
+      const data = e.result?.output?.data;
+      if (Array.isArray(data)) for (const row of data as Array<Record<string, unknown>>) if (typeof row['sourceId'] === 'string') rows.set(row['sourceId'], row);
+    }
+  }
+  return [...rows.values()];
+}
+
+export const demoTracker: TrackerApi = {
+  async get() { const { handled: _h, ...s } = read(); return s; },
+  async create(input: TrackerItemInput) {
+    const s = read();
+    const item: TrackerItem = { ...input, id: id(), origin: 'manual', sources: [], createdAt: now(), updatedAt: now() };
+    s.items.push(item); write(s); return item;
+  },
+  async patch(itemId, patch) {
+    const s = read();
+    let out: TrackerItem | undefined;
+    s.items = s.items.map((i) => (i.id === itemId ? (out = { ...i, ...(patch as Partial<TrackerItem>), updatedAt: now() }) : i));
+    if (!out) throw new Error('Not found');
+    write(s); return out;
+  },
+  async remove(itemId) { const s = read(); s.items = s.items.filter((i) => i.id !== itemId); write(s); },
+  async scan() {
+    const s = read();
+    const emails = recordedRows('gmail') as Parameters<typeof detectSuggestions>[0]['emails'];
+    const events = recordedRows('calendar') as NonNullable<Parameters<typeof detectSuggestions>[0]['events']>;
+    const found = detectSuggestions({ emails, events, items: s.items, handled: new Set(s.handled), now: new Date(DEMO_NOW) });
+    const keep = new Map(s.suggestions.map((x) => [x.id, x]));
+    for (const x of found) keep.set(x.id, x);
+    s.suggestions = [...keep.values()]; s.lastScanAt = now(); write(s);
+    return { found: found.length, read: { gmail: emails.length, calendar: events.length }, sources: ['gmail', 'calendar'] };
+  },
+  async accept(sugId, over) {
+    const s = read();
+    const sug = s.suggestions.find((x) => x.id === sugId);
+    if (!sug) throw new Error('Not found');
+    let item: TrackerItem;
+    const target = sug.updates ? s.items.find((i) => i.id === sug.updates) : undefined;
+    if (target) {
+      const order = stagesOf(target.kind);
+      item = { ...target, stage: order.indexOf(sug.stage) > order.indexOf(target.stage) ? sug.stage : target.stage, dates: [...target.dates, ...sug.dates], sources: [...target.sources, sug.evidence.sourceId], updatedAt: now() };
+      s.items = s.items.map((i) => (i.id === target.id ? item : i));
+    } else {
+      item = { kind: sug.kind, title: over?.title ?? sug.title, stage: over?.stage ?? sug.stage, dates: sug.dates, ...(sug.category ? { category: sug.category } : {}), id: id(), origin: 'gmail', sources: [sug.evidence.sourceId], createdAt: now(), updatedAt: now() };
+      s.items.push(item);
+    }
+    s.handled.push(sug.evidence.sourceId); s.suggestions = s.suggestions.filter((x) => x.id !== sugId); write(s);
+    return item;
+  },
+  async dismiss(sugId) {
+    const s = read();
+    const sug = s.suggestions.find((x) => x.id === sugId);
+    if (sug) s.handled.push(sug.evidence.sourceId);
+    s.suggestions = s.suggestions.filter((x) => x.id !== sugId); write(s);
+  },
+};

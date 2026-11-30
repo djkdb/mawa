@@ -1,7 +1,8 @@
 import { AgentEventSchema, type AgentMode, type DataPolicy, type McpServerId } from '@mawa/shared';
 import { persona } from './persona.js';
 import { accountLabel } from './recording.js';
-import type { AgentClient, RunRecord, RunSubscription, RunSummary, SourceTest, StartRunResult, Status, AuditLog } from './types.js';
+import type { AgentClient, RunRecord, RunSubscription, RunSummary, SourceTest, StartRunResult, Status, AuditLog, TrackerApi, TrackerState } from './types.js';
+import type { TrackerItem } from '@mawa/shared';
 
 const TOKEN_KEY = 'mawa.apiToken';
 /** The API access token the user entered (only needed when the API sets API_ACCESS_TOKEN). */
@@ -21,6 +22,22 @@ function api(url: string, init: RequestInit = {}): Promise<Response> {
 /** Talks to apps/api on the same origin (dev/preview proxy) or VITE_API_URL. */
 export class HttpClient implements AgentClient {
   readonly kind = 'http' as const;
+  readonly tracker: TrackerApi = {
+    get: () => this.json<TrackerState>('GET', '/api/tracker'),
+    create: (input) => this.json<TrackerItem>('POST', '/api/tracker/items', input),
+    patch: (id, patch) => this.json<TrackerItem>('PATCH', `/api/tracker/items/${encodeURIComponent(id)}`, patch),
+    remove: async (id) => { await this.json('DELETE', `/api/tracker/items/${encodeURIComponent(id)}`); },
+    scan: () => this.json('POST', '/api/tracker/scan'),
+    accept: (id, over) => this.json<TrackerItem>('POST', `/api/tracker/suggestions/${encodeURIComponent(id)}/accept`, over ?? {}),
+    dismiss: async (id) => { await this.json('POST', `/api/tracker/suggestions/${encodeURIComponent(id)}/dismiss`); },
+  };
+
+  private async json<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const res = await api(`${this.base}${path}`, { method, ...(body !== undefined ? { body: JSON.stringify(body), headers: { 'content-type': 'application/json' } } : {}) });
+    const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+    if (!res.ok) throw new Error(data.error ?? `status ${res.status}`);
+    return data;
+  }
   constructor(private readonly base = (import.meta.env['VITE_API_URL'] as string | undefined) ?? '') {}
 
   async testSource(id: McpServerId): Promise<SourceTest> {

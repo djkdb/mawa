@@ -1,5 +1,6 @@
 import { AgentEventSchema, WeeklyWorkReportSchema, type AgentEvent, type AgentMode, type McpServerId, type WeeklyWorkReport } from '@mawa/shared';
 import demoRuns from '@mawa/shared/demo/demo-runs.json';
+import { demoTracker } from './demo-tracker.js';
 import demoAudit from '@mawa/shared/demo/demo-audit.json';
 import { persona } from './persona.js';
 import type { AgentClient, RunRecord, RunSubscription, RunSummary, StartRunResult, Status, AuditLog } from './types.js';
@@ -99,6 +100,7 @@ const DELAY: Partial<Record<AgentEvent['type'], number>> = {
  */
 export class DemoClient implements AgentClient {
   readonly kind = 'demo' as const;
+  readonly tracker = demoTracker;
   private runs = new Map<string, RunRecord & { recorded: RecordedRun; events: AgentEvent[] }>();
 
   async getStatus(): Promise<Status> {

@@ -255,3 +255,32 @@ describe('eCampus (Moodle) connection', () => {
     expect(res.status).toBe(415);
   });
 });
+
+describe('tracker', () => {
+  it('scans demo mail into a suggestion, accepts it into an item, then moves the stage', async () => {
+    const app = await makeApp();
+    const scan = (await (await app.request('/api/tracker/scan', { method: 'POST' })).json()) as { found: number; read: { gmail: number } };
+    expect(scan.read.gmail).toBeGreaterThan(0);
+    const t = (await (await app.request('/api/tracker')).json()) as { suggestions: Array<{ id: string; kind: string; title: string; stage: string }> };
+    const a = t.suggestions.find((s) => s.title === 'A사');
+    expect(a).toMatchObject({ kind: 'job', stage: '코딩테스트' });
+    const item = (await (await app.request(`/api/tracker/suggestions/${a!.id}/accept`, { method: 'POST' })).json()) as { id: string; stage: string; origin: string };
+    expect(item).toMatchObject({ stage: '코딩테스트', origin: 'gmail' });
+    // Accepted mail is never suggested again.
+    await app.request('/api/tracker/scan', { method: 'POST' });
+    const again = (await (await app.request('/api/tracker')).json()) as { suggestions: Array<{ title: string; stage: string }>; items: unknown[] };
+    expect(again.suggestions.some((s) => s.title === 'A사' && s.stage === '코딩테스트')).toBe(false);
+    expect(again.items).toHaveLength(1);
+    const moved = await app.request(`/api/tracker/items/${item.id}`, { method: 'PATCH', body: JSON.stringify({ stage: '면접' }), headers: { 'content-type': 'application/json' } });
+    expect(((await moved.json()) as { stage: string }).stage).toBe('면접');
+    const bad = await app.request(`/api/tracker/items/${item.id}`, { method: 'PATCH', body: JSON.stringify({ stage: '우주정복' }), headers: { 'content-type': 'application/json' } });
+    expect(bad.status).toBe(400);
+  });
+
+  it('adds a 공모전 by hand with a deadline', async () => {
+    const app = await makeApp();
+    const res = await app.request('/api/tracker/items', { method: 'POST', body: JSON.stringify({ kind: 'activity', title: '공공데이터 활용 공모전', category: '공모전', stage: '지원 준비', dates: [{ label: '마감', at: '2026-12-10T23:59:00+09:00' }] }), headers: { 'content-type': 'application/json' } });
+    expect(res.status).toBe(201);
+    expect(((await (await app.request('/api/tracker')).json()) as { items: unknown[] }).items).toHaveLength(1);
+  });
+});
