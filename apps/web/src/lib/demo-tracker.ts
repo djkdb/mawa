@@ -1,14 +1,14 @@
-import { DEMO_NOW, detectSuggestions, stagesOf, type TrackerItem, type TrackerItemInput } from '@mawa/shared';
+import { DEMO_NOW, briefToText, composeBrief, detectSuggestions, stagesOf, type TrackerItem, type TrackerItemInput, type WeeklyWorkReport } from '@mawa/shared';
 import demoRuns from '@mawa/shared/demo/demo-runs.json';
 import { persona } from './persona.js';
-import type { TrackerApi, TrackerState } from './types.js';
+import type { JarvisApi, TrackerApi, TrackerState } from './types.js';
 
 /**
  * The tracker in the browser-only demo: kept in this browser (per persona), seeded with one sample
  * activity, and "메일에서 찾기" runs the same rules as the server over the mail and calendar data
  * the recorded demo runs fetched. Nothing leaves the page.
  */
-type Rec = { id: string; persona?: string; events: Array<{ type: string; call?: { server: string }; result?: { output?: { data?: unknown } } }> };
+type Rec = { id: string; persona?: string; report?: WeeklyWorkReport; events: Array<{ type: string; call?: { server: string }; result?: { output?: { data?: unknown } } }> };
 const RUNS = (demoRuns as unknown as { runs: Rec[] }).runs;
 const key = () => `mawa.demo.tracker.${persona().data}`;
 const seed = (): TrackerState => ({
@@ -83,5 +83,16 @@ export const demoTracker: TrackerApi = {
     const sug = s.suggestions.find((x) => x.id === sugId);
     if (sug) s.handled.push(sug.evidence.sourceId);
     s.suggestions = s.suggestions.filter((x) => x.id !== sugId); write(s);
+  },
+};
+
+/** Demo briefs: composed here from the persona's default recorded report and this browser's tracker; nothing is sent. */
+export const demoJarvis: JarvisApi = {
+  async status() { return { briefTimes: ['08:00', '22:00'], discord: false, persistent: false, lastBrief: null }; },
+  async brief(kind) {
+    const s = read();
+    const rec = RUNS.find((r) => r.id === persona().defaultRun) ?? RUNS[0];
+    const text = briefToText(composeBrief({ kind, now: new Date(DEMO_NOW), mode: 'demo', items: s.items, suggestions: s.suggestions, report: rec?.report ?? null }));
+    return { text, sent: { discord: 'demo' }, runId: null };
   },
 };

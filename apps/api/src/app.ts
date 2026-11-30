@@ -12,10 +12,13 @@ import { EncryptedRunStore } from './agent/encrypted-run-store.js';
 import { RunManager } from './agent/run-manager.js';
 import { JarvisStore } from './jarvis/store.js';
 import { trackerRoutes } from './jarvis/tracker-routes.js';
+import { runBrief, type BriefContributor } from './jarvis/brief.js';
 
 export interface AppDeps {
   config: AppConfig;
   jarvis: JarvisStore;
+  /** Extra brief sections (notices, content); registered by those features. */
+  briefContributors: BriefContributor[];
   oauth: OAuthService;
   runs: RunManager;
   store: TokenStore;
@@ -38,7 +41,7 @@ export async function createDeps(config: AppConfig): Promise<AppDeps> {
   const runs = new RunManager(config, oauth, runStore, audit);
   const jarvis = new JarvisStore(config.jarvis.storePath, config.encryptionKey);
   await jarvis.load();
-  return { config, oauth, runs, store, jarvis };
+  return { config, oauth, runs, store, jarvis, briefContributors: [] };
 }
 
 const RunBody = z.object({ prompt: z.string().trim().min(1).max(2000), mode: AgentModeSchema.optional(), policy: DataPolicySchema.partial().optional(), /** Demo mode only: whose synthetic week (student | worker). */ persona: z.enum(['student', 'worker']).optional() });
@@ -106,6 +109,15 @@ export function createApp(deps: AppDeps) {
   });
 
   trackerRoutes(app, runs, deps.jarvis);
+
+  /** The assistant: where briefs go, when, and the last one sent. Never returns the webhook URL. */
+  app.get('/api/jarvis', (c) => c.json({ briefTimes: config.jarvis.briefTimes, discord: Boolean(config.jarvis.discordWebhook), persistent: deps.jarvis.persistent, lastBrief: deps.jarvis.get().lastBrief ?? null }));
+  const BriefBody = z.object({ kind: z.enum(['morning', 'evening', 'weekly']).default('morning'), send: z.boolean().default(true) });
+  app.post('/api/jarvis/brief', async (c) => {
+    const body = BriefBody.safeParse(await c.req.json().catch(() => ({})));
+    if (!body.success) return c.json({ error: 'Invalid body' }, 400);
+    return c.json(await runBrief(body.data.kind, { runs, store: deps.jarvis, config, contributors: deps.briefContributors, send: body.data.send }));
+  });
 
   /** One source, real mode, a few read calls: what does it return right now? */
   app.post('/api/integrations/:id/test', async (c) => {

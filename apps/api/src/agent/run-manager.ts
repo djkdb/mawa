@@ -192,6 +192,17 @@ export class RunManager {
     return record;
   }
 
+  /** Start a run and resolve when it has finished (the brief waits for its report). */
+  async startAndWait(input: StartRunInput, timeoutMs: number): Promise<RunRecord> {
+    const rec = await this.start(input);
+    const done = new Promise<void>((resolve) => this.emitter.once(`${rec.runId}:done`, () => resolve()));
+    const timer = new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), timeoutMs).unref());
+    if ((await Promise.race([done, timer])) === 'timeout') throw new Error('리포트가 제시간에 끝나지 않았어요');
+    // The store update follows the done event closely; give it a moment.
+    for (let i = 0; i < 20; i++) { const r = await this.store.get(rec.runId); if (r && r.status !== 'running') return r; await new Promise((res) => setTimeout(res, 50)); }
+    return (await this.store.get(rec.runId)) ?? rec;
+  }
+
   subscribe(runId: string, onEvent: (e: AgentEvent) => void, onDone: () => void): () => void {
     this.emitter.on(runId, onEvent);
     this.emitter.once(`${runId}:done`, onDone);

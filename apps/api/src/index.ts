@@ -1,6 +1,7 @@
 import { serve } from '@hono/node-server';
 import { createApp, createDeps } from './app.js';
 import { loadConfig, loadDotenv } from './config.js';
+import { startScheduler } from './jarvis/brief.js';
 
 let config: ReturnType<typeof loadConfig>;
 let deps: Awaited<ReturnType<typeof createDeps>>;
@@ -22,6 +23,10 @@ const server = serve({ fetch: app.fetch, port: config.port, hostname: config.hos
   console.log(`[api] default mode=${config.defaultMode} llm=${llm.provider}/${llm.model}${llm.provider === 'scripted' ? ' (no LLM_API_KEY: scripted heuristics)' : ''}`);
   console.log(`[api] github ${deps.oauth.source('github') === 'env' ? 'token: MAWA_GITHUB_TOKEN' : `oauth: ${deps.oauth.status('github')}`} | google oauth: ${deps.oauth.status('google')} | token store: ${deps.store.persistent ? 'encrypted file' : 'memory only (set SESSION_ENCRYPTION_KEY)'}`);
 });
+// Scheduled briefs (JARVIS_BRIEF_TIMES, Asia/Seoul) while this server runs.
+startScheduler({ runs: deps.runs, store: deps.jarvis, config, contributors: deps.briefContributors });
+if (config.jarvis.briefTimes.length) console.log(`[jarvis] briefs at ${config.jarvis.briefTimes.join(', ')} KST → ${config.jarvis.discordWebhook ? 'Discord' : 'not sent (set DISCORD_WEBHOOK_URL)'}`);
+
 server.on('error', (err: NodeJS.ErrnoException) => {
   console.error(err.code === 'EADDRINUSE' ? `[api] 시작 실패: 포트 ${config.port}이(가) 이미 사용 중입니다. 켜 둔 npm run dev를 끄세요 (npm run doctor).` : `[api] 서버 오류: ${err.message}`);
   process.exit(1);

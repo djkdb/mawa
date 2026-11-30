@@ -1,7 +1,7 @@
 import { AgentEventSchema, type AgentMode, type DataPolicy, type McpServerId } from '@mawa/shared';
 import { persona } from './persona.js';
 import { accountLabel } from './recording.js';
-import type { AgentClient, RunRecord, RunSubscription, RunSummary, SourceTest, StartRunResult, Status, AuditLog, TrackerApi, TrackerState } from './types.js';
+import type { AgentClient, RunRecord, RunSubscription, RunSummary, SourceTest, StartRunResult, Status, AuditLog, TrackerApi, TrackerState, JarvisApi, JarvisStatus } from './types.js';
 import type { TrackerItem } from '@mawa/shared';
 
 const TOKEN_KEY = 'mawa.apiToken';
@@ -30,6 +30,11 @@ export class HttpClient implements AgentClient {
     scan: () => this.json('POST', '/api/tracker/scan'),
     accept: (id, over) => this.json<TrackerItem>('POST', `/api/tracker/suggestions/${encodeURIComponent(id)}/accept`, over ?? {}),
     dismiss: async (id) => { await this.json('POST', `/api/tracker/suggestions/${encodeURIComponent(id)}/dismiss`); },
+  };
+
+  readonly jarvis: JarvisApi = {
+    status: () => this.json<JarvisStatus>('GET', '/api/jarvis'),
+    brief: (kind, send) => this.json('POST', '/api/jarvis/brief', { kind, send }),
   };
 
   private async json<T>(method: string, path: string, body?: unknown): Promise<T> {

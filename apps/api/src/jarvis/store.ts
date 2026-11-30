@@ -15,6 +15,7 @@ export interface JarvisState {
   /** Notice ids already seen (cbnu-notices). */
   noticesSeen: string[];
   lastScanAt?: string;
+  lastBrief?: { at: string; kind: string; text: string; discord: string };
 }
 
 const empty = (): JarvisState => ({ items: [], suggestions: [], handled: [], briefsSent: [], noticesSeen: [] });

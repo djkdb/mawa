@@ -36,7 +36,8 @@
     "eval": "node scripts/eval.mjs",
     "doctor": "node scripts/doctor.mjs",
     "record:web": "node scripts/record-web-run.mjs",
-    "start:real": "node scripts/start-real.mjs"
+    "start:real": "node scripts/start-real.mjs",
+    "brief": "node scripts/brief.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
