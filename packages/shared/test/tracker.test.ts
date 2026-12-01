@@ -84,3 +84,17 @@ describe('협업·광고 (collab)', () => {
     expect(b.sections.find((x) => x.name === '정산 확인')?.lines).toEqual(['리노이즈 — 정산 대기 30일째, 입금 확인하고 단계 옮기기']);
   });
 });
+
+describe('busy week (이번 주 조절)', () => {
+  it('Sunday only, and only when both deadlines and planned posts pile up', async () => {
+    const { busyWeek } = await import('../src/brief.js');
+    const now = new Date('2026-12-06T13:00:00Z'); // Sunday 22:00 KST
+    const at = (d: number) => new Date(now.getTime() + d * 86_400_000).toISOString();
+    const item = (n: number) => ({ id: `t${n}`, kind: 'job' as const, title: `회사${n}`, stage: '지원 준비', dates: [{ label: '마감', at: at(n) }], origin: 'manual' as const, sources: [], createdAt: at(-1), updatedAt: at(-1) });
+    const items = [1, 2, 3, 4, 5].map(item);
+    expect(busyWeek({ kind: 'weekly', now, items, plannedPosts: 6 })).toBe('다음 7일에 마감·일정 5개, 올릴 계획 6개예요 — 3개만 남기고 나머지는 다음 주로 미루는 건 어때요? (insta_auto 주간 계획에서)');
+    expect(busyWeek({ kind: 'weekly', now, items, plannedPosts: 2 })).toBeNull();
+    expect(busyWeek({ kind: 'weekly', now, items: items.slice(0, 2), plannedPosts: 6 })).toBeNull();
+    expect(busyWeek({ kind: 'evening', now, items, plannedPosts: 6 })).toBeNull();
+  });
+});

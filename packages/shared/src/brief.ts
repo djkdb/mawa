@@ -26,6 +26,8 @@ export interface BriefInput {
   study?: string[];
   /** Connections that stopped working (expired token …): shown first, so a quiet gap is never mistaken for "nothing new". */
   attention?: string[];
+  /** Posts planned in the next 7 days (insta_auto), for the busy-week check. */
+  plannedPosts?: number;
   /** Where to read the full report. */
   link?: string;
   /** Why the report part is missing, said instead of silently leaving it out. */
@@ -66,6 +68,8 @@ export function composeBrief(i: BriefInput): Brief {
   if (i.content?.length) sections.push({ name: '콘텐츠 성과', lines: i.content.slice(0, 6) });
   const pending = i.suggestions.length;
   if (pending) sections.push({ name: '확인 필요', lines: [`메일에서 찾은 지원·활동 소식 ${pending}건 — 커리어·활동 화면에서 추가하거나 무시하세요.`] });
+  const busy = busyWeek(i);
+  if (busy) sections.push({ name: '이번 주 조절', lines: [busy] });
   if (!sections.length) sections.push({ name: '오늘', lines: ['챙길 마감·소식이 없어요.'] });
 
   return {
@@ -75,6 +79,18 @@ export function composeBrief(i: BriefInput): Brief {
     footer: i.mode === 'real' ? 'mawa · 실제 데이터' : 'mawa · 데모 · 샘플 데이터',
     ...(i.link ? { link: i.link } : {}),
   };
+}
+
+/**
+ * Sunday: many deadlines and many planned posts in the same 7 days → suggest moving some posts. A
+ * nudge, not a rule: 4+ dated things (tracker dates + the report's schedule) and 3+ planned posts.
+ */
+export function busyWeek(i: Pick<BriefInput, 'kind' | 'now' | 'items' | 'report' | 'plannedPosts'>): string | null {
+  if (i.kind !== 'weekly' || !i.plannedPosts) return null;
+  const dated = upcomingDates(i.items, i.now, 7).length + (i.report?.sections.find((s) => s.id === 'schedule')?.items.length ?? 0);
+  if (dated < 4 || i.plannedPosts < 3) return null;
+  const keep = Math.max(1, Math.min(i.plannedPosts - 1, dated >= 7 ? 2 : 3));
+  return `다음 7일에 마감·일정 ${dated}개, 올릴 계획 ${i.plannedPosts}개예요 — ${keep}개만 남기고 나머지는 다음 주로 미루는 건 어때요? (insta_auto 주간 계획에서)`;
 }
 
 const rank = (p?: string) => (p === 'high' ? 0 : p === 'medium' ? 1 : 2);

@@ -36,6 +36,7 @@ export function contentContributor(runs: RunManager): BriefContributor {
     const v = await readContent(runs, kind === 'weekly' ? 7 : 3, kind === 'weekly' ? 7 : 2);
     if (!v) return {};
     const lines = contentBriefLines(kind, now, v.posts, v.plan, v.ageDays, v.bestTimes);
-    return lines.length ? { content: lines } : {};
+    const plannedPosts = v.plannedFrom ? v.plan.filter((x) => !x.done && x.kind !== 'empty').length : undefined;
+    return { ...(lines.length ? { content: lines } : {}), ...(plannedPosts !== undefined ? { plannedPosts } : {}) };
   };
 }

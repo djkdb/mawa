@@ -15,7 +15,7 @@ export const BRIEF_PROMPT: Record<BriefKind, string> = {
 export interface BriefResult { brief: Brief; text: string; sent: { discord: 'sent' | 'not_configured' | string }; runId: string | null }
 
 /** Extra sections other parts of the assistant contribute (notices, content stats). */
-export type BriefContributor = (kind: BriefKind, now: Date) => Promise<Partial<{ notices: NonNullable<Parameters<typeof composeBrief>[0]['notices']>; content: string[]; study: string[] }>>;
+export type BriefContributor = (kind: BriefKind, now: Date) => Promise<Partial<{ notices: NonNullable<Parameters<typeof composeBrief>[0]['notices']>; content: string[]; study: string[]; plannedPosts: number }>>;
 
 /**
  * One brief: refresh the trackers from mail, run the agent for the brief's question (when a source is
@@ -44,9 +44,9 @@ export async function runBrief(kind: BriefKind, deps: { runs: RunManager; store:
     }
   }
 
-  const extra: { notices?: NonNullable<Parameters<typeof composeBrief>[0]['notices']>; content?: string[]; study?: string[] } = {};
+  const extra: { notices?: NonNullable<Parameters<typeof composeBrief>[0]['notices']>; content?: string[]; study?: string[]; plannedPosts?: number } = {};
   for (const c of deps.contributors ?? []) {
-    try { const x = await c(kind, now); if (x.notices) extra.notices = [...(extra.notices ?? []), ...x.notices]; if (x.content) extra.content = [...(extra.content ?? []), ...x.content]; if (x.study) extra.study = [...(extra.study ?? []), ...x.study]; } catch (err) { console.error('[brief] contributor failed:', (err as Error).message); }
+    try { const x = await c(kind, now); if (x.notices) extra.notices = [...(extra.notices ?? []), ...x.notices]; if (x.content) extra.content = [...(extra.content ?? []), ...x.content]; if (x.study) extra.study = [...(extra.study ?? []), ...x.study]; if (x.plannedPosts !== undefined) extra.plannedPosts = x.plannedPosts; } catch (err) { console.error('[brief] contributor failed:', (err as Error).message); }
   }
 
   // After the reads above, so a token that failed during this brief is reported in it.
