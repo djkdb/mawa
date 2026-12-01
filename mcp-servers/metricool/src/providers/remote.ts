@@ -1,8 +1,8 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
-import { clockNow, type ContentPost } from '@mawa/shared';
-import { POST_FIELDS, REEL_FIELDS, bestTimes, rowsToPosts, type BestTime } from '../parse.js';
+import { clockNow, type ContentPost, type SocialNetwork } from '@mawa/shared';
+import { SOURCES, bestTimes, metricsOf, rowsToPosts, type BestTime } from '../parse.js';
 import type { MetricoolProvider } from '../types.js';
 
 /** The only Metricool tools this adapter ever calls. Scheduling tools exist there and are never called. */
@@ -51,14 +51,27 @@ export class RemoteMetricoolProvider implements MetricoolProvider {
     return this.brandInfo;
   }
 
-  async posts({ from, to }: { from: string; to: string }): Promise<ContentPost[]> {
+  /**
+   * Every network Metricool reads for this brand. Instagram must work (an error is thrown); another
+   * network that isn't connected in Metricool answers with an error or nothing and is reported as such.
+   */
+  async posts({ from, to, networks }: { from: string; to: string; networks?: SocialNetwork[] | undefined }): Promise<{ posts: ContentPost[]; status: Partial<Record<SocialNetwork, string>> }> {
     const { id } = await this.brand();
-    const [reels, posts] = await Promise.all([
-      this.call('getAnalyticsDataByMetrics', { brandId: id, from, to, metrics: [...REEL_FIELDS] }),
-      this.call('getAnalyticsDataByMetrics', { brandId: id, from, to, metrics: [...POST_FIELDS] }),
-    ]);
     const now = clockNow();
-    return [...rowsToPosts((reels as { rows?: unknown }).rows, 'reel', now), ...rowsToPosts((posts as { rows?: unknown }).rows, 'post', now)];
+    const status: Partial<Record<SocialNetwork, string>> = {};
+    const lists = await Promise.all(SOURCES.filter((s) => !networks || networks.includes(s.network)).map(async (src) => {
+      try {
+        const r = (await this.call('getAnalyticsDataByMetrics', { brandId: id, from, to, metrics: metricsOf(src) })) as { rows?: unknown };
+        const got = rowsToPosts(r.rows, src, now);
+        if (status[src.network] !== 'ok') status[src.network] = got.length || Array.isArray(r.rows) ? 'ok' : 'no data';
+        return got;
+      } catch (err) {
+        if (src.network === 'instagram') throw err;
+        status[src.network] ??= `not connected (${(err as Error).message.slice(0, 80)})`;
+        return [];
+      }
+    }));
+    return { posts: lists.flat(), status };
   }
 
   async bestTimes({ fromDay, days }: { fromDay: string; days: number }): Promise<BestTime[]> {

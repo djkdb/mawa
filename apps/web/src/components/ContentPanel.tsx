@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Clapperboard, ExternalLink } from 'lucide-react';
-import { DEMO_NOW, SLOT_KIND_KO, contentTotals } from '@mawa/shared';
+import { DEMO_NOW, NETWORK_KO, SLOT_KIND_KO, contentTotals } from '@mawa/shared';
 import { IS_DEMO_BUILD, getClient } from '../lib/client.js';
 import { hrefFor } from '../lib/useHashRoute.js';
 import { friendlyError } from '../lib/friendly-error.js';
@@ -22,7 +22,9 @@ export function ContentPanel() {
   if (err) return null;
   if (!v) return null;
   const now = IS_DEMO_BUILD ? new Date(DEMO_NOW) : new Date();
-  const week = v.posts.filter((p) => now.getTime() - Date.parse(p.date) < 7 * 86_400_000);
+  const recent = v.posts.filter((p) => now.getTime() - Date.parse(p.date) < 7 * 86_400_000);
+  const week = recent.filter((p) => !p.network || p.network === 'instagram');
+  const others = recent.filter((p) => p.network && p.network !== 'instagram').sort((a, b) => (b.views ?? -1) - (a.views ?? -1));
   const t = contentTotals(week);
   const plan = v.plan.filter((s) => !s.done);
   const todayKst = new Date(now.getTime() + 9 * 3_600_000).toISOString().slice(0, 10);
@@ -57,7 +59,7 @@ export function ContentPanel() {
               ) : <p className="mt-1.5 text-[13px] text-text-3">{v.plannedFrom ? '남은 계획이 없어요.' : '계획은 insta_auto 폴더(INSTA_AUTO_DIR)에서 읽어요.'}</p>}
             </div>
             <div className="min-w-0">
-              <h4 className="text-[13px] font-semibold text-text-2">최근 7일 · {t.count}개 · 도달 {t.reach.toLocaleString('ko-KR')}{t.saveRate !== null ? ` · 저장률 ${t.saveRate}%` : ''}</h4>
+              <h4 className="text-[13px] font-semibold text-text-2">인스타 최근 7일 · {t.count}개 · 도달 {t.reach.toLocaleString('ko-KR')}{t.saveRate !== null ? ` · 저장률 ${t.saveRate}%` : ''}</h4>
               {week.length ? (
                 <ul className="mt-1.5 flex flex-col gap-1.5">
                   {[...week].sort((a, b) => (b.saveRate ?? -1) - (a.saveRate ?? -1)).slice(0, 5).map((p) => (
@@ -69,6 +71,20 @@ export function ContentPanel() {
                   ))}
                 </ul>
               ) : <p className="mt-1.5 text-[13px] text-text-3">최근 7일에 올린 게시물이 없어요.</p>}
+              {others.length > 0 && (
+                <>
+                  <h4 className="mt-3 text-[13px] font-semibold text-text-2">다른 채널 · 7일 (Metricool)</h4>
+                  <ul className="mt-1.5 flex flex-col gap-1.5">
+                    {others.slice(0, 5).map((p) => (
+                      <li key={p.sourceId} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+                        <span className="min-w-0 basis-full truncate sm:flex-1 sm:basis-0"><span className="text-text-3">{NETWORK_KO[p.network!]}</span> {p.title}</span>
+                        <span className="tnum text-xs text-text-2">조회 {num(p.views)} · 좋아요 {num(p.likes)} · 댓글 {num(p.comments)}</span>
+                        {p.url && !p.url.includes('example.invalid') && <a href={p.url} target="_blank" rel="noreferrer" aria-label={`${p.title} 원문 보기`} className="shrink-0 text-text-3 hover:text-text"><ExternalLink className="h-3.5 w-3.5" aria-hidden /></a>}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </div>
           </div>
         </>

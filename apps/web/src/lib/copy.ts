@@ -78,7 +78,7 @@ export const TOOL_VERB: Record<string, [running: string, done: string]> = {
   get_notices: ['학교 공지를 읽는 중', '학교 공지 확인'],
   get_content_stats: ['인스타 성과를 읽는 중', '인스타 성과 확인'],
   get_content_plan: ['올릴 계획을 읽는 중', '올릴 계획 확인'],
-  get_instagram_posts: ['인스타 성과를 읽는 중', '인스타 성과 확인'],
+  get_posts: ['SNS 성과를 읽는 중', 'SNS 성과 확인'],
   get_best_times: ['올리기 좋은 시각을 보는 중', '올리기 좋은 시각 확인'],
   list_boards: ['공지 게시판을 확인하는 중', '공지 게시판 확인'],
 };
@@ -98,7 +98,11 @@ export function summaryKo(summary: string): string {
   const asg = summary.match(/(\d+) assignments due, (\d+) not submitted/); if (asg) return `과제 ${asg[1]}개 · 미제출 ${asg[2]}개`;
   const notices = summary.match(/(\d+) notices, (\d+) with a deadline/); if (notices) return `공지 ${notices[1]}건 · 마감 있는 것 ${notices[2]}건`;
   const boards = summary.match(/(\d+)\/(\d+) boards readable/); if (boards) return `게시판 ${boards[2]}곳 중 ${boards[1]}곳 읽힘`;
-  const posts = summary.match(/(\d+) posts, numbers fetched (\d+) days ago/); if (posts) return `게시물 ${posts[1]}개 · ${posts[2] === '0' ? '방금 받은 수치' : `${posts[2]}일 전 수치`}`;
+  const posts = summary.match(/(\d+) posts, numbers fetched (\d+) days ago/); if (posts) {
+    const NET: Record<string, string> = { instagram: '인스타', tiktok: '틱톡', youtube: '유튜브', threads: '스레드' };
+    const nets = summary.split('| networks: ')[1]?.split('; ').map((x) => { const [n, ...rest] = x.split(' '); const v = rest.join(' '); return `${NET[n!] ?? n} ${/^\d+$/.test(v) ? `${v}개` : '연결 안 됨'}`; }).join(' · ');
+    return `게시물 ${posts[1]}개 · ${posts[2] === '0' ? '방금 받은 수치' : `${posts[2]}일 전 수치`}${nets ? ` (${nets})` : ''}`;
+  }
   const bt = summary.match(/(\d+) best hours over (\d+) days(?:, today (.+))?/); if (bt) return bt[3] ? `오늘 좋은 시각 ${bt[3]}` : `좋은 시각 ${bt[1]}개`;
   const plan = summary.match(/(\d+) planned posts, (\d+) still to make/); if (plan) return `올릴 계획 ${plan[1]}개 · 만들 것 ${plan[2]}개`;
   const courses = n(/(\d+) courses/); if (courses) return `수강 과목 ${courses}개`;

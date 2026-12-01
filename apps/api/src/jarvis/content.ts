@@ -12,7 +12,7 @@ export interface ContentView { posts: ContentPost[]; plan: ContentSlot[]; bestTi
 export async function readContent(runs: RunManager, days: number, planDays: number): Promise<ContentView | null> {
   return runs.withSources(['content', 'metricool'], async (call, connected) => {
     if (!connected.length) return null;
-    const mc = connected.includes('metricool') ? await call('metricool', 'get_instagram_posts', { days: Math.min(days, 30), limit: 20 }) : null;
+    const mc = connected.includes('metricool') ? await call('metricool', 'get_posts', { days: Math.min(days, 30), limit: 40 }) : null;
     const stats = mc ?? (connected.includes('content') ? await call('content', 'get_content_stats', { days, limit: 20 }) : null);
     const plan = connected.includes('content') ? await call('content', 'get_content_plan', { days: planDays }) : null;
     const best = connected.includes('metricool') ? await call('metricool', 'get_best_times', { days: 2 }) : null;

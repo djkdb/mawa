@@ -2,11 +2,17 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { RemoteMetricoolProvider, bestTimes, captionTitle, metricoolTime, rowsToPosts } from '../src/index.js';
+import { RemoteMetricoolProvider, SOURCES, bestTimes, captionTitle, metricoolTime, rowsToPosts } from '../src/index.js';
 // @ts-expect-error plain JS test helper
 import { startFakeMetricool } from '../../../e2e/fakes/fake-metricool.mjs';
 
 describe('parse', () => {
+  it('other connectors: ISO times are read too; YouTube rows map by its own field order', () => {
+    const yt = SOURCES.find((s) => s.network === 'youtube')!;
+    const [p] = rowsToPosts([['2026-11-30T10:00:00Z', 'abc', 'https://www.youtube.com/watch?v=abc', '1200', '30', '4', '2', '쇼츠 제목']], { ...yt, fields: { posted: 'YTVP02', id: 'YTVP04', url: 'YTVP05', views: 'YTVP06', likes: 'YTVP09', comments: 'YTVP11', shares: 'YTVP12', text: 'YTVP17' } }, Date.parse('2026-12-01T00:00:00Z'));
+    expect(p).toMatchObject({ network: 'youtube', fmt: '유튜브', title: '쇼츠 제목', views: 1200, likes: 30, date: '2026-11-30T10:00:00.000Z' });
+    expect(metricoolTime('2026-11-30T19:00:00+09:00')).toBe('2026-11-30T10:00:00.000Z');
+  });
   it('rows in field order → cited posts; strings to numbers; UTC time; save rate; ripe after 72h', () => {
     const now = Date.parse('2026-12-01T00:00:00Z');
     const p = rowsToPosts([
@@ -35,8 +41,16 @@ describe('remote provider against a fake Metricool MCP (HTTP, bearer token)', ()
   it('reads brand, reels and posts, best times; only read tools are called', async () => {
     const p = new RemoteMetricoolProvider({ url: fake.url, token: 't-ok' });
     expect(await p.brand()).toMatchObject({ id: '111', timezone: 'Asia/Seoul', instagram: 'fake_account' });
-    const posts = await p.posts({ from: '2026-01-01T00:00:00+00:00', to: '2027-01-01T00:00:00+00:00' });
-    expect(posts.map((x) => [x.fmt, x.title])).toEqual([['릴스', '[가짜] USB 천천히 꽂으면 느려져요 🔌'], ['릴스', '[가짜] 노을 코드 아트'], ['카드뉴스', '[가짜] 카드뉴스 단축키']]);
+    const { posts, status } = await p.posts({ from: '2026-01-01T00:00:00+00:00', to: '2027-01-01T00:00:00+00:00' });
+    expect(posts.map((x) => [x.fmt, x.title])).toEqual([['릴스', '[가짜] USB 천천히 꽂으면 느려져요 🔌'], ['릴스', '[가짜] 노을 코드 아트'], ['카드뉴스', '[가짜] 카드뉴스 단축키'], ['틱톡', '[가짜] 틱톡 USB 영상']]);
+    // A network that isn't connected in Metricool is reported, not fatal; an empty one is just empty.
+    expect(status.instagram).toBe('ok');
+    expect(status.tiktok).toBe('ok');
+    expect(status.youtube).toMatch(/^not connected/);
+    expect(status.threads).toBe('ok');
+    const tk = posts.find((x) => x.network === 'tiktok')!;
+    expect(tk).toMatchObject({ views: 51000, reach: 40000, likes: 3100, shares: 420, saved: null, url: 'https://www.tiktok.com/@fake/video/777' });
+    expect(tk.sourceId).toMatch(/^metricool:media:tiktok-/);
     const bt = await p.bestTimes({ fromDay: '2026-12-01', days: 1 });
     expect(bt.map((x) => x.hour)).toEqual([17, 20, 21]);
     await expect(p.call('createScheduledPost', {})).rejects.toThrow(/not a read tool/);
@@ -56,10 +70,12 @@ describe('metricool MCP server (demo, stdio)', () => {
   afterAll(() => client.close());
   it('two read-only tools with labelled sample data', async () => {
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(['get_best_times', 'get_instagram_posts']);
+    expect(tools.map((t) => t.name).sort()).toEqual(['get_best_times', 'get_posts']);
     expect(tools.every((t) => t.annotations?.readOnlyHint)).toBe(true);
-    const r = (await client.callTool({ name: 'get_instagram_posts', arguments: { days: 7 } })).structuredContent as { data: Array<{ title: string; sourceId: string }> };
-    expect(r.data.length).toBe(3);
+    const r = (await client.callTool({ name: 'get_posts', arguments: { days: 7 } })).structuredContent as { summary: string; data: Array<{ title: string; sourceId: string; network: string }> };
+    expect(r.data.length).toBe(4);
+    expect(r.data.filter((p) => p.network === 'youtube')).toHaveLength(1);
+    expect(r.summary).toMatch(/networks: instagram 3; youtube 1; tiktok not connected/);
     expect(r.data.every((p) => p.title.includes('(샘플)') && p.sourceId.startsWith('metricool:media:'))).toBe(true);
     const b = (await client.callTool({ name: 'get_best_times', arguments: { days: 2 } })).structuredContent as { summary: string; data: unknown[] };
     expect(b.data).toHaveLength(6);

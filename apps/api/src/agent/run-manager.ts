@@ -154,7 +154,7 @@ export class RunManager {
       lms: [['get_courses', {}], ['get_upcoming_deadlines', { days: 30 }], ['get_assignments', { days: 30 }]],
       notices: [['list_boards', {}], ['get_notices', { days: 14 }]],
       content: [['get_content_stats', { days: 30 }], ['get_content_plan', { days: 7 }]],
-      metricool: [['get_instagram_posts', { days: 7 }], ['get_best_times', { days: 1 }]],
+      metricool: [['get_posts', { days: 7 }], ['get_best_times', { days: 1 }]],
     };
     const executor = new McpToolExecutor({ servers: [spec], mode: 'real', clientName: 'mawa-api-test' });
     const calls: Array<{ tool: string; ok: boolean; summary?: string; count?: number; error?: string }> = [];

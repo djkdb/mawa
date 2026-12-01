@@ -27,6 +27,9 @@ export async function startFakeMetricool(port = 0) {
     s.tool('getAnalyticsDataByMetrics', { brandId: z.string(), from: z.string(), to: z.string(), metrics: z.array(z.string()) }, async (a) => {
       calls.push('getAnalyticsDataByMetrics');
       if (a.brandId !== '111') return { isError: true, content: [{ type: 'text', text: 'unknown brand' }] };
+      if (a.metrics[0].startsWith('YT')) return { isError: true, content: [{ type: 'text', text: 'YouTube is not connected for this brand' }] };
+      if (a.metrics[0].startsWith('TH')) return text({ rows: [] });
+      if (a.metrics[0].startsWith('TK')) return text({ rows: [[stamp(30), 'https://www.tiktok.com/@fake/video/777', '[가짜] 틱톡 USB 영상 #태그', '51000', '3100', '88', '420', '40000']] });
       const reel = a.metrics[0].startsWith('IGRE');
       const rows = reel
         ? [[stamp(100), '900001_1', 'https://www.instagram.com/reel/FAKE1/', '[가짜] USB 천천히 꽂으면 느려져요 🔌\n본문\n#태그', '692958', '2594', '10381', '5278', '115', '775998'],

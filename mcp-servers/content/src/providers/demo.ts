@@ -11,7 +11,8 @@ export class DemoContentProvider implements ContentProvider {
   }
   async getStats({ since, limit }: { since: string; limit: number }): Promise<StatsResult> {
     const d = await this.data;
-    return { ...d.stats, posts: d.stats.posts.filter((p) => p.date >= since).slice(0, limit) };
+    // insta_auto keeps Instagram only; the sample's other networks belong to the Metricool demo.
+    return { ...d.stats, posts: d.stats.posts.filter((p) => p.date >= since && !(p as { network?: string }).network).slice(0, limit) };
   }
   async getPlan({ from, to }: { from: string; to: string }): Promise<PlanSlot[]> {
     return (await this.data).plan.filter((s) => s.date >= from && s.date <= to);

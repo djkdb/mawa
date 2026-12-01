@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import type { ContentPost } from '@mawa/shared';
+import type { ContentPost, SocialNetwork } from '@mawa/shared';
 import { bestTimes, type BestTime } from '../parse.js';
 import { rebaseDates } from '../rebase-dates.js';
 import type { MetricoolProvider } from '../types.js';
@@ -9,8 +9,9 @@ import type { MetricoolProvider } from '../types.js';
 export class DemoMetricoolProvider implements MetricoolProvider {
   private data = readFile(createRequire(import.meta.url).resolve('@mawa/shared/demo/content-sample.json'), 'utf8').then((raw) => rebaseDates(JSON.parse(raw)) as { stats: { posts: ContentPost[] } });
   async brand() { return { id: 'demo', label: '샘플 계정', timezone: 'Asia/Seoul', instagram: 'sample_account' }; }
-  async posts({ from, to }: { from: string; to: string }) {
-    return (await this.data).stats.posts.filter((p) => p.date >= from && p.date <= to).map((p) => ({ ...p, sourceId: p.sourceId.replace(/^content:/, 'metricool:') }));
+  async posts({ from, to, networks }: { from: string; to: string; networks?: SocialNetwork[] | undefined }) {
+    const posts = (await this.data).stats.posts.filter((p) => p.date >= from && p.date <= to && (!networks || networks.includes(p.network ?? 'instagram'))).map((p) => ({ ...p, network: p.network ?? 'instagram' as const, sourceId: p.sourceId.replace(/^content:/, 'metricool:') }));
+    return { posts, status: { instagram: 'ok', youtube: 'ok', tiktok: 'not connected (sample)', threads: 'not connected (sample)' } as Partial<Record<SocialNetwork, string>> };
   }
   async bestTimes({ fromDay, days }: { fromDay: string; days: number }): Promise<BestTime[]> {
     // A plausible evening-peaking curve, labelled as a sample by the tool description.

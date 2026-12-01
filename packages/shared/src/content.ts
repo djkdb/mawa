@@ -1,12 +1,14 @@
 import type { BriefKind } from './brief.js';
 
 /** One Instagram post with its numbers, as the content MCP server returns it (from insta_auto's Metricool snapshot). */
-export interface ContentPost { sourceId: string; title: string; fmt: string; date: string; url: string; reach: number | null; views: number | null; saved: number | null; shares: number | null; comments: number | null; likes: number | null; saveRate: number | null; ripe: boolean }
+export type SocialNetwork = 'instagram' | 'tiktok' | 'youtube' | 'threads';
+export interface ContentPost { sourceId: string; /** Missing = Instagram (insta_auto snapshots). */ network?: SocialNetwork; title: string; fmt: string; date: string; url: string; reach: number | null; views: number | null; saved: number | null; shares: number | null; comments: number | null; likes: number | null; saveRate: number | null; ripe: boolean }
 /** One of Metricool's best hours to post (date = that hour, UTC ISO; day/hour in Korean time). */
 export interface BestTime { sourceId: string; date: string; day: string; hour: number; value: number; rank: number }
 /** One slot of insta_auto's weekly posting plan. */
 export interface ContentSlot { sourceId: string; date: string; time: string; fmt: string; kind: string; title: string; done: boolean }
 
+export const NETWORK_KO: Record<SocialNetwork, string> = { instagram: '인스타', tiktok: '틱톡', youtube: '유튜브', threads: '스레드' };
 export const SLOT_KIND_KO: Record<string, string> = { make: '만들기', finish: '마무리', ready: '올리기', empty: '주제 정하기' };
 const kstDate = (d: Date | string) => new Date(d).toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
 const day = (iso: string) => new Date(iso).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', weekday: 'short' });
@@ -42,12 +44,20 @@ export function contentBriefLines(kind: BriefKind, now: Date, posts: ContentPost
     const hours = best.filter((b) => b.day === today).sort((a, b) => a.rank - b.rank).map((b) => `${b.hour}시`);
     if (hours.length) lines.push(`오늘 올리기 좋은 시각 ${hours.join(' · ')} (Metricool)`);
   } else {
-    const best = [...posts].sort((a, b) => (b.saveRate ?? -1) - (a.saveRate ?? -1));
-    if (kind === 'weekly' && posts.length) {
-      const t = contentTotals(posts);
+    const insta = posts.filter((p) => !p.network || p.network === 'instagram');
+    const others = posts.filter((p) => p.network && p.network !== 'instagram');
+    const best = [...insta].sort((a, b) => (b.saveRate ?? -1) - (a.saveRate ?? -1));
+    if (kind === 'weekly' && insta.length) {
+      const t = contentTotals(insta);
       lines.push(`이번 주 ${t.count}개 · 도달 합계 ${t.reach.toLocaleString('ko-KR')} · 저장 ${t.saved.toLocaleString('ko-KR')}${t.saveRate !== null ? ` (저장률 ${t.saveRate}%)` : ''}`);
     }
     lines.push(...best.slice(0, kind === 'weekly' ? 3 : 1).map(postLine));
+    // Other networks (Metricool): one line each — count and views, the top video by views.
+    for (const net of [...new Set(others.map((p) => p.network!))]) {
+      const ps = others.filter((p) => p.network === net).sort((a, b) => (b.views ?? -1) - (a.views ?? -1));
+      const views = ps.reduce((a, p) => a + (p.views ?? 0), 0);
+      lines.push(`${NETWORK_KO[net]} ${ps.length}개 · 조회 ${views.toLocaleString('ko-KR')}${ps[0] ? ` · 최고 「${ps[0].title}」 ${n(ps[0].views)}` : ''}`);
+    }
     if (kind === 'weekly') {
       if (open.length) lines.push(`다음 7일 계획 ${open.length}개 · 새로 만들 것 ${open.filter((x) => x.kind === 'make' || x.kind === 'empty').length}개`);
     } else {

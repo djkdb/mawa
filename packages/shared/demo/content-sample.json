@@ -4,6 +4,7 @@
     "posts": [
       { "sourceId": "content:media:demo1", "title": "MCP 서버 30분 만에 만들기 (샘플)", "fmt": "릴스", "date": { "$daysAgo": 2, "$time": "19:00" }, "url": "https://example.invalid/p/1", "reach": 6200, "views": 9100, "saved": 410, "shares": 88, "comments": 37, "likes": 512, "saveRate": 6.61, "ripe": true },
       { "sourceId": "content:media:demo2", "title": "학생이 쓰는 AI 도구 5가지 (샘플)", "fmt": "카드뉴스", "date": { "$daysAgo": 4, "$time": "19:00" }, "url": "https://example.invalid/p/2", "reach": 3100, "views": null, "saved": 260, "shares": 21, "comments": 12, "likes": 230, "saveRate": 8.39, "ripe": true },
+      { "sourceId": "content:media:youtube-demo4", "network": "youtube", "title": "MCP 서버 30분 만에 만들기 · 쇼츠 (샘플)", "fmt": "유튜브", "date": { "$daysAgo": 2, "$time": "19:30" }, "url": "https://example.invalid/yt/4", "reach": null, "views": 4300, "saved": null, "shares": 12, "comments": 9, "likes": 180, "saveRate": null, "ripe": true },
       { "sourceId": "content:media:demo3", "title": "감사 로그는 왜 서명해야 할까 (샘플)", "fmt": "릴스", "date": { "$daysAgo": 6, "$time": "20:00" }, "url": "https://example.invalid/p/3", "reach": 2400, "views": 3300, "saved": 75, "shares": 9, "comments": 6, "likes": 150, "saveRate": 3.13, "ripe": true }
     ]
   },
