@@ -25,7 +25,9 @@ const server = serve({ fetch: app.fetch, port: config.port, hostname: config.hos
 });
 // Scheduled briefs (JARVIS_BRIEF_TIMES, Asia/Seoul) while this server runs.
 startScheduler({ runs: deps.runs, store: deps.jarvis, config, contributors: deps.briefContributors });
-if (config.jarvis.briefTimes.length) console.log(`[jarvis] briefs at ${config.jarvis.briefTimes.join(', ')} KST → ${config.jarvis.discordWebhook ? 'Discord' : 'not sent (set DISCORD_WEBHOOK_URL)'}`);
+if (!config.jarvis.briefTimes.length) console.log('[jarvis] scheduled briefs off (JARVIS_BRIEF_TIMES=off)');
+else if (config.jarvis.discordWebhook) console.log(`[jarvis] briefs at ${config.jarvis.briefTimes.join(', ')} KST → Discord`);
+else console.log('[jarvis] scheduled briefs off until DISCORD_WEBHOOK_URL is set (preview: Settings → 자비스 브리핑, or npm run brief -- morning --preview)');
 
 server.on('error', (err: NodeJS.ErrnoException) => {
   console.error(err.code === 'EADDRINUSE' ? `[api] 시작 실패: 포트 ${config.port}이(가) 이미 사용 중입니다. 켜 둔 npm run dev를 끄세요 (npm run doctor).` : `[api] 서버 오류: ${err.message}`);

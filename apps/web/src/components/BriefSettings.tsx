@@ -29,7 +29,7 @@ export function BriefSettings() {
       <h2 id="brief-heading" className="flex items-center gap-2 text-[15px] font-semibold"><BellRing className="h-4 w-4 text-accent" aria-hidden />자비스 브리핑</h2>
       <p className="mt-1 text-[13px] text-text-2">
         {IS_DEMO_BUILD ? '실제 설치에서는 정해진 시각에 브리핑이 Discord로 옵니다. 데모에서는 미리보기만 됩니다.' : st
-          ? <>{st.briefTimes.length ? `매일 ${st.briefTimes.join(' · ')} (일요일 마지막은 주간 회고)` : '예약 꺼짐 (JARVIS_BRIEF_TIMES=off)'} · 받는 곳: {st.discord ? 'Discord 웹훅' : <b className="text-warn">미설정 — .env에 DISCORD_WEBHOOK_URL</b>} · 서버(npm run start:real)가 켜져 있을 때 보냅니다.</>
+          ? <>{st.briefTimes.length ? `매일 ${st.briefTimes.join(' · ')} (일요일 마지막은 주간 회고)` : '예약 꺼짐 (JARVIS_BRIEF_TIMES=off)'} · 받는 곳: {st.discord ? 'Discord 웹훅' : <b className="text-warn">미설정 — 예약 브리핑 꺼짐 (.env에 DISCORD_WEBHOOK_URL)</b>} · 서버(npm run start:real)가 켜져 있을 때 보냅니다.</>
           : '불러오는 중…'}
       </p>
       <p className="mt-1 text-[12px] text-text-3">브리핑은 이 컴퓨터 밖(Discord)으로 나가므로 메일 주소·전화번호·학번 등은 가린 뒤 보냅니다.</p>

@@ -95,7 +95,9 @@ export function dueSlot(times: string[], now: Date, sent: string[], graceMinutes
 /** Checks every 30 s while the API runs (npm run start:real). A slot missed while the PC slept is sent within 3 h, never twice. */
 export function startScheduler(deps: Parameters<typeof runBrief>[1], log = console.log): () => void {
   const times = deps.config.jarvis.briefTimes;
-  if (!times.length) return () => {};
+  // Without a Discord webhook a scheduled brief would go nowhere, yet still cost a full agent run
+  // (model usage with claude-cli) on every start; the settings page can still preview one on demand.
+  if (!times.length || !deps.config.jarvis.discordWebhook) return () => {};
   let running = false;
   const tick = async () => {
     if (running) return;
