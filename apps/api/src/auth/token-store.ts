@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
-export type OAuthProviderId = 'github' | 'google' | 'lms';
+export type OAuthProviderId = 'github' | 'google' | 'lms' | 'metricool';
 
 export interface StoredToken {
   provider: OAuthProviderId;
@@ -12,6 +12,8 @@ export interface StoredToken {
   expiresAt?: number;
   scope?: string;
   account?: string;
+  /** Metricool: the client id it registered for this install (dynamic registration), needed to refresh. */
+  clientId?: string;
   connectedAt: string;
 }
 

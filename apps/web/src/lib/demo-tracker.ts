@@ -1,5 +1,5 @@
 import sample from '@mawa/shared/demo/content-sample.json';
-import { DEMO_NOW, briefToText, composeBrief, contentBriefLines, type ContentPost, type ContentSlot, detectSuggestions, stagesOf, type TrackerItem, type TrackerItemInput, type WeeklyWorkReport } from '@mawa/shared';
+import { DEMO_NOW, briefToText, composeBrief, contentBriefLines, type BestTime, type ContentPost, type ContentSlot, detectSuggestions, stagesOf, type TrackerItem, type TrackerItemInput, type WeeklyWorkReport } from '@mawa/shared';
 import demoRuns from '@mawa/shared/demo/demo-runs.json';
 import { persona } from './persona.js';
 import type { JarvisApi, TrackerApi, TrackerState } from './types.js';
@@ -115,11 +115,14 @@ function rebase(v: unknown): unknown {
   }
   return v;
 }
-function demoContent(): { posts: ContentPost[]; plan: ContentSlot[]; ageDays: number } {
+function demoContent(): { posts: ContentPost[]; plan: ContentSlot[]; ageDays: number; bestTimes: BestTime[]; source: 'metricool'; plannedFrom: 'insta_auto' } {
   const c = rebase(sample) as { stats: { posts: ContentPost[] }; plan: ContentSlot[] };
-  return { posts: c.stats.posts, plan: c.plan, ageDays: 1 };
+  // Sample best hours for the demo day (Korean time), like Metricool's evening peak.
+  const day = new Date(Date.parse(DEMO_NOW) + 9 * 3_600_000).toISOString().slice(0, 10);
+  const bestTimes = [21, 20, 17].map((hour, i) => ({ sourceId: `metricool:besttime:${day}T${hour}`, date: new Date(Date.parse(`${day}T${String(hour).padStart(2, '0')}:00:00Z`) - 9 * 3_600_000).toISOString(), day, hour, value: 2000 - i * 40, rank: i + 1 }));
+  return { posts: c.stats.posts, plan: c.plan, ageDays: 1, bestTimes, source: 'metricool', plannedFrom: 'insta_auto' };
 }
 function demoContentLines(kind: 'morning' | 'evening' | 'weekly'): string[] {
   const c = demoContent();
-  return contentBriefLines(kind, new Date(DEMO_NOW), c.posts, c.plan, c.ageDays);
+  return contentBriefLines(kind, new Date(DEMO_NOW), c.posts, c.plan, c.ageDays, c.bestTimes);
 }

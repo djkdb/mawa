@@ -23,6 +23,9 @@
       "path": "mcp-servers/content"
     },
     {
+      "path": "mcp-servers/metricool"
+    },
+    {
       "path": "packages/agent-core"
     },
     {

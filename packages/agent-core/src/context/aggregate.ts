@@ -144,6 +144,10 @@ function normalize(call: ToolCall, row: unknown): ContextItem | null {
       title = str('title') || `${str('fmt') ?? ''} (no topic yet)`;
       summary = `Planned Instagram ${str('fmt') ?? 'post'} on ${str('date')}: ${title}; to do: ${str('kind')}${r['done'] ? ' (done)' : ''}`;
       break;
+    case 'besttime':
+      title = `${str('day')} ${r['hour']}:00`;
+      summary = `Metricool best time to post on Instagram: ${str('day')} ${r['hour']}:00 KST (rank ${r['rank']} that day, score ${r['value']})`;
+      break;
     case 'event':
       title = str('title') ?? '';
       summary = `Event "${title}" ${str('start')} → ${str('end')}${str('location') ? ` @ ${str('location')}` : ''}${str('description') ? `: ${str('description')}` : ''}`;

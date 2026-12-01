@@ -5,6 +5,7 @@ import type { AgentEvent, McpServerId } from '@mawa/shared';
 import catalog from '@mawa/shared/demo/mcp-catalog.json';
 import { McpConnections } from '../components/McpConnections.js';
 import { NoticeBoards } from '../components/NoticeBoards.js';
+import { MetricoolConnect } from '../components/MetricoolConnect.js';
 import { WireRow } from '../components/McpWire.js';
 import { IS_DEMO_BUILD, getClient, type Status } from '../lib/client.js';
 import { DEFAULT_SCOPES, SCOPE_MEANING, SERVER_COLOR, SERVER_NAME, TOOL_DESC_KO } from '../lib/copy.js';
@@ -103,13 +104,14 @@ function connectionFor(id: McpServerId, events: AgentEvent[]): { c: Connection |
   return { c: IS_DEMO_BUILD ? CATALOG.servers[id]?.connection : undefined, from: 'catalog' };
 }
 
-export function ConnectionsPage({ status, events, onDisconnect, onConnected }: { status: Status | null; events: AgentEvent[]; onDisconnect: (p: 'github' | 'google' | 'lms') => void; onConnected?: () => void }) {
+export function ConnectionsPage({ status, events, onDisconnect, onConnected }: { status: Status | null; events: AgentEvent[]; onDisconnect: (p: 'github' | 'google' | 'lms' | 'metricool') => void; onConnected?: () => void }) {
   const [lmsOpen, setLmsOpen] = useState(false);
   return (
     <div className="mx-auto grid max-w-5xl gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
       <div className="min-w-0">
         <McpConnections status={status} events={events} onDisconnect={onDisconnect} onConnectLms={() => setLmsOpen(true)} />
         {(lmsOpen || (IS_DEMO_BUILD && persona().servers.includes('lms'))) && <LmsConnect status={status} onConnected={() => { setLmsOpen(false); onConnected?.(); }} />}
+        <MetricoolConnect status={status} onDisconnect={() => onDisconnect('metricool')} />
         <NoticeBoards />
         <section aria-labelledby="scopes-heading" className="surface mt-4 p-5">
           <h2 id="scopes-heading" className="text-[15px] font-semibold">연결할 때 요청하는 권한</h2>

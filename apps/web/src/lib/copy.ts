@@ -45,7 +45,7 @@ export function periodKo(p: { start: string; end: string }): string {
   return `${day(p.start)} – ${day(new Date(new Date(p.end).getTime() - 1).toISOString())}`;
 }
 
-export const SERVER_NAME: Record<McpServerId, string> = { github: 'GitHub', gmail: 'Gmail', calendar: 'Google Calendar', lms: 'eCampus', notices: '학교 공지', content: '인스타 콘텐츠' };
+export const SERVER_NAME: Record<McpServerId, string> = { github: 'GitHub', gmail: 'Gmail', calendar: 'Google Calendar', lms: 'eCampus', notices: '학교 공지', content: '인스타 콘텐츠', metricool: 'Metricool' };
 export const SOURCE_TYPE_NAME: Record<Source['type'], string> = SERVER_NAME;
 export const KIND_NAME: Record<string, string> = { commit: '커밋', pr: 'PR', issue: '이슈', repo: '저장소', msg: '이메일', event: '일정', due: 'eCampus 마감', assign: '과제', course: '과목' };
 
@@ -78,6 +78,8 @@ export const TOOL_VERB: Record<string, [running: string, done: string]> = {
   get_notices: ['학교 공지를 읽는 중', '학교 공지 확인'],
   get_content_stats: ['인스타 성과를 읽는 중', '인스타 성과 확인'],
   get_content_plan: ['올릴 계획을 읽는 중', '올릴 계획 확인'],
+  get_instagram_posts: ['인스타 성과를 읽는 중', '인스타 성과 확인'],
+  get_best_times: ['올리기 좋은 시각을 보는 중', '올리기 좋은 시각 확인'],
   list_boards: ['공지 게시판을 확인하는 중', '공지 게시판 확인'],
 };
 export function toolLabel(server: McpServerId, name: string, done: boolean): string {
@@ -96,7 +98,8 @@ export function summaryKo(summary: string): string {
   const asg = summary.match(/(\d+) assignments due, (\d+) not submitted/); if (asg) return `과제 ${asg[1]}개 · 미제출 ${asg[2]}개`;
   const notices = summary.match(/(\d+) notices, (\d+) with a deadline/); if (notices) return `공지 ${notices[1]}건 · 마감 있는 것 ${notices[2]}건`;
   const boards = summary.match(/(\d+)\/(\d+) boards readable/); if (boards) return `게시판 ${boards[2]}곳 중 ${boards[1]}곳 읽힘`;
-  const posts = summary.match(/(\d+) posts, numbers fetched (\d+) days ago/); if (posts) return `게시물 ${posts[1]}개 · ${posts[2]}일 전 수치`;
+  const posts = summary.match(/(\d+) posts, numbers fetched (\d+) days ago/); if (posts) return `게시물 ${posts[1]}개 · ${posts[2] === '0' ? '방금 받은 수치' : `${posts[2]}일 전 수치`}`;
+  const bt = summary.match(/(\d+) best hours over (\d+) days(?:, today (.+))?/); if (bt) return bt[3] ? `오늘 좋은 시각 ${bt[3]}` : `좋은 시각 ${bt[1]}개`;
   const plan = summary.match(/(\d+) planned posts, (\d+) still to make/); if (plan) return `올릴 계획 ${plan[1]}개 · 만들 것 ${plan[2]}개`;
   const courses = n(/(\d+) courses/); if (courses) return `수강 과목 ${courses}개`;
   const emails = n(/(\d+) (?:project-related )?emails/); if (emails) return `이메일 ${emails}건`;
@@ -115,8 +118,8 @@ export function dateKo(iso: string): string {
 }
 
 /** One hue per source, used for icons, chips, tiles and activity rows. */
-export const SERVER_COLOR: Record<McpServerId, string> = { github: 'var(--color-github)', gmail: 'var(--color-gmail)', calendar: 'var(--color-calendar)', lms: 'var(--color-lms)', notices: 'var(--color-notices)', content: 'var(--color-content)' };
-export const KIND_SERVER: Record<string, McpServerId> = { commit: 'github', pr: 'github', issue: 'github', repo: 'github', msg: 'gmail', event: 'calendar', due: 'lms', assign: 'lms', course: 'lms', post: 'notices', media: 'content', slot: 'content' };
+export const SERVER_COLOR: Record<McpServerId, string> = { github: 'var(--color-github)', gmail: 'var(--color-gmail)', calendar: 'var(--color-calendar)', lms: 'var(--color-lms)', notices: 'var(--color-notices)', content: 'var(--color-content)', metricool: 'var(--color-metricool)' };
+export const KIND_SERVER: Record<string, McpServerId> = { commit: 'github', pr: 'github', issue: 'github', repo: 'github', msg: 'gmail', event: 'calendar', due: 'lms', assign: 'lms', course: 'lms', post: 'notices', media: 'content', slot: 'content', besttime: 'metricool' };
 
 export const TOOL_DESC_KO: Record<string, string> = {
   get_recent_commits: '기간 내 커밋을 최신순으로 가져옵니다. 최근 푸시된 저장소 전체 또는 지정한 저장소 하나.',

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Clapperboard, ExternalLink } from 'lucide-react';
 import { DEMO_NOW, SLOT_KIND_KO, contentTotals } from '@mawa/shared';
 import { IS_DEMO_BUILD, getClient } from '../lib/client.js';
+import { hrefFor } from '../lib/useHashRoute.js';
 import { friendlyError } from '../lib/friendly-error.js';
 import type { ContentView } from '../lib/types.js';
 
@@ -24,20 +25,24 @@ export function ContentPanel() {
   const week = v.posts.filter((p) => now.getTime() - Date.parse(p.date) < 7 * 86_400_000);
   const t = contentTotals(week);
   const plan = v.plan.filter((s) => !s.done);
+  const todayKst = new Date(now.getTime() + 9 * 3_600_000).toISOString().slice(0, 10);
+  const todayBest = (v.bestTimes ?? []).filter((b) => b.day === todayKst).sort((a, b) => a.rank - b.rank);
 
   return (
     <section aria-labelledby="content-heading" className="surface p-4">
       <h3 id="content-heading" className="flex items-center gap-2 text-[15px] font-semibold"><Clapperboard className="h-4 w-4 text-accent" aria-hidden />인스타 콘텐츠</h3>
       {!v.configured ? (
-        <p className="mt-1 text-[13px] text-text-2">insta_auto 폴더를 알려 주면 Metricool 성과와 이번 주 올릴 계획을 여기와 브리핑에 보여 줘요. <code>.env</code> 에 <code>INSTA_AUTO_DIR=C:\경로\insta_auto</code> 를 넣고 서버를 다시 켜세요. 읽기만 하고, 올리는 건 insta_auto 가 합니다.</p>
+        <p className="mt-1 text-[13px] text-text-2">연결 화면에서 <a href={hrefFor('connections')} className="text-accent hover:underline">Metricool 을 연결</a>하면 성과와 올리기 좋은 시각을, <code>.env</code> 에 <code>INSTA_AUTO_DIR=insta_auto 폴더</code> 를 넣으면 이번 주 올릴 계획을 여기와 브리핑에 보여 줘요. 둘 다 읽기만 하고, 올리는 건 insta_auto 가 합니다.</p>
       ) : (
         <>
           <p className="mt-0.5 text-[13px] text-text-3">
-            {v.ageDays === null ? '아직 받은 수치가 없어요 — insta_auto 에서 auto.py week --sync' : `수치는 ${v.ageDays === 0 ? '오늘' : `${v.ageDays}일 전`} 받은 것${v.ageDays >= 2 ? ' — 새로 받으려면 insta_auto 에서 auto.py week --sync' : ''}`}
+            {v.source === 'metricool' ? '성과는 Metricool 에서 방금 읽은 것' : v.ageDays === null ? '아직 받은 수치가 없어요 — Metricool 을 연결하거나 insta_auto 에서 auto.py week --sync' : `성과는 insta_auto 가 ${v.ageDays === 0 ? '오늘' : `${v.ageDays}일 전`} 받은 것${v.ageDays >= 2 ? ' — Metricool 을 연결하면 늘 최신이에요' : ''}`}
+            {v.plannedFrom === 'insta_auto' ? ' · 계획은 insta_auto' : ''}
             {IS_DEMO_BUILD || /샘플/.test(v.posts[0]?.title ?? '') ? ' · 샘플 데이터' : ''}
           </p>
           <div className="mt-3 grid gap-4 lg:grid-cols-2">
             <div className="min-w-0">
+              {todayBest.length > 0 && <p className="mb-2 text-[13px] text-text-2">오늘 올리기 좋은 시각 {todayBest.map((b) => <b key={b.hour} className="tnum ml-1 rounded px-1.5 py-0.5 text-xs font-semibold" style={{ background: 'color-mix(in srgb, var(--color-metricool) 18%, transparent)' }}>{b.hour}시</b>)}</p>}
               <h4 className="text-[13px] font-semibold text-text-2">올릴 계획 · 7일</h4>
               {plan.length ? (
                 <ul className="mt-1.5 flex flex-col gap-1.5">
@@ -49,7 +54,7 @@ export function ContentPanel() {
                     </li>
                   ))}
                 </ul>
-              ) : <p className="mt-1.5 text-[13px] text-text-3">남은 계획이 없어요.</p>}
+              ) : <p className="mt-1.5 text-[13px] text-text-3">{v.plannedFrom ? '남은 계획이 없어요.' : '계획은 insta_auto 폴더(INSTA_AUTO_DIR)에서 읽어요.'}</p>}
             </div>
             <div className="min-w-0">
               <h4 className="text-[13px] font-semibold text-text-2">최근 7일 · {t.count}개 · 도달 {t.reach.toLocaleString('ko-KR')}{t.saveRate !== null ? ` · 저장률 ${t.saveRate}%` : ''}</h4>

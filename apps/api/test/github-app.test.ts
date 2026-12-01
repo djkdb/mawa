@@ -28,7 +28,7 @@ describe('GitHub App user tokens', () => {
 
   it('sends no scope for a GitHub App, stores expiry + refresh token, and refreshes before it expires', async () => {
     const { oauth, store } = await service();
-    const start = new URL(oauth.startUrl('github'));
+    const start = new URL(await oauth.startUrl('github'));
     expect(start.searchParams.has('scope')).toBe(false);
     const calls: Array<{ url: string; body: Record<string, string> }> = [];
     let n = 0;

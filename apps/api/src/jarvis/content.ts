@@ -1,21 +1,32 @@
-import { contentBriefLines, type BriefKind, type ContentPost, type ContentSlot } from '@mawa/shared';
+import { contentBriefLines, type BestTime, type BriefKind, type ContentPost, type ContentSlot } from '@mawa/shared';
 import type { RunManager } from '../agent/run-manager.js';
 import type { BriefContributor } from './brief.js';
 
-export interface ContentView { posts: ContentPost[]; plan: ContentSlot[]; ageDays: number | null; summary: string }
+export interface ContentView { posts: ContentPost[]; plan: ContentSlot[]; bestTimes: BestTime[]; ageDays: number | null; summary: string; source: 'metricool' | 'insta_auto' | null; plannedFrom: 'insta_auto' | null }
 
 /**
- * Reads the content MCP server (insta_auto's Metricool snapshot + weekly plan; read-only files).
- * null when it isn't available (INSTA_AUTO_DIR not set in real mode).
+ * Instagram for the assistant. Numbers: straight from Metricool when it is connected (fresh, no
+ * insta_auto needed), otherwise insta_auto's last Metricool snapshot. Posting plan: insta_auto's
+ * weekly plan. Best hours: Metricool. null when neither source is available.
  */
 export async function readContent(runs: RunManager, days: number, planDays: number): Promise<ContentView | null> {
-  return runs.withSources(['content'], async (call, connected) => {
-    if (!connected.includes('content')) return null;
-    const stats = await call('content', 'get_content_stats', { days, limit: 20 });
-    const plan = await call('content', 'get_content_plan', { days: planDays });
-    // The executor passes summary + data only; the snapshot's age is in the summary ("fetched N days ago").
+  return runs.withSources(['content', 'metricool'], async (call, connected) => {
+    if (!connected.length) return null;
+    const mc = connected.includes('metricool') ? await call('metricool', 'get_instagram_posts', { days: Math.min(days, 30), limit: 20 }) : null;
+    const stats = mc ?? (connected.includes('content') ? await call('content', 'get_content_stats', { days, limit: 20 }) : null);
+    const plan = connected.includes('content') ? await call('content', 'get_content_plan', { days: planDays }) : null;
+    const best = connected.includes('metricool') ? await call('metricool', 'get_best_times', { days: 2 }) : null;
+    // The executor passes summary + data only; the numbers' age is in the summary ("fetched N days ago").
     const age = stats?.summary.match(/fetched (\d+) days ago/)?.[1];
-    return { posts: (stats?.data ?? []) as ContentPost[], plan: (plan?.data ?? []) as ContentSlot[], ageDays: age === undefined ? null : Number(age), summary: stats?.summary ?? '' };
+    return {
+      posts: (stats?.data ?? []) as ContentPost[],
+      plan: (plan?.data ?? []) as ContentSlot[],
+      bestTimes: (best?.data ?? []) as BestTime[],
+      ageDays: age === undefined ? null : Number(age),
+      summary: stats?.summary ?? '',
+      source: mc ? 'metricool' : stats ? 'insta_auto' : null,
+      plannedFrom: plan ? 'insta_auto' : null,
+    };
   });
 }
 
@@ -24,7 +35,7 @@ export function contentContributor(runs: RunManager): BriefContributor {
   return async (kind: BriefKind, now: Date) => {
     const v = await readContent(runs, kind === 'weekly' ? 7 : 3, kind === 'weekly' ? 7 : 2);
     if (!v) return {};
-    const lines = contentBriefLines(kind, now, v.posts, v.plan, v.ageDays);
+    const lines = contentBriefLines(kind, now, v.posts, v.plan, v.ageDays, v.bestTimes);
     return lines.length ? { content: lines } : {};
   };
 }

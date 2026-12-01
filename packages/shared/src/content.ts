@@ -2,6 +2,8 @@ import type { BriefKind } from './brief.js';
 
 /** One Instagram post with its numbers, as the content MCP server returns it (from insta_auto's Metricool snapshot). */
 export interface ContentPost { sourceId: string; title: string; fmt: string; date: string; url: string; reach: number | null; views: number | null; saved: number | null; shares: number | null; comments: number | null; likes: number | null; saveRate: number | null; ripe: boolean }
+/** One of Metricool's best hours to post (date = that hour, UTC ISO; day/hour in Korean time). */
+export interface BestTime { sourceId: string; date: string; day: string; hour: number; value: number; rank: number }
 /** One slot of insta_auto's weekly posting plan. */
 export interface ContentSlot { sourceId: string; date: string; time: string; fmt: string; kind: string; title: string; done: boolean }
 
@@ -31,12 +33,14 @@ export function contentTotals(posts: ContentPost[]): { count: number; reach: num
  * next planned one. Weekly: totals, the week's posts by save rate, and how many planned posts still
  * need making. Only numbers from the snapshot; an old snapshot is called out.
  */
-export function contentBriefLines(kind: BriefKind, now: Date, posts: ContentPost[], plan: ContentSlot[], ageDays: number | null): string[] {
+export function contentBriefLines(kind: BriefKind, now: Date, posts: ContentPost[], plan: ContentSlot[], ageDays: number | null, best: BestTime[] = []): string[] {
   const open = plan.filter((x) => !x.done);
   const today = kstDate(now);
   const lines: string[] = [];
   if (kind === 'morning') {
     lines.push(...open.filter((x) => kstDate(x.date) === today).map((x) => slotLine(x, now)));
+    const hours = best.filter((b) => b.day === today).sort((a, b) => a.rank - b.rank).map((b) => `${b.hour}시`);
+    if (hours.length) lines.push(`오늘 올리기 좋은 시각 ${hours.join(' · ')} (Metricool)`);
   } else {
     const best = [...posts].sort((a, b) => (b.saveRate ?? -1) - (a.saveRate ?? -1));
     if (kind === 'weekly' && posts.length) {

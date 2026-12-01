@@ -103,6 +103,14 @@ export class RunManager {
     if (persona !== 'worker') {
       if (this.config.jarvis.instaAutoDir) servers.push({ id: 'content', command: process.execPath, args: [SERVER_ENTRY('content')], env: { INSTA_AUTO_DIR: this.config.jarvis.instaAutoDir } });
       else skipped.push({ id: 'content', reason: 'INSTA_AUTO_DIR not set' });
+      // Metricool: the user's own read-only grant (mcp:read). The child gets the access token only.
+      let mc = null;
+      let mcReason = 'Metricool not connected';
+      if (this.oauth.status('metricool') === 'connected') {
+        try { mc = await this.oauth.freshMetricoolToken(); } catch (err) { mcReason = `Metricool token refresh failed (reconnect Metricool): ${err instanceof Error ? err.message : String(err)}`; }
+      }
+      if (mc) servers.push({ id: 'metricool', command: process.execPath, args: [SERVER_ENTRY('metricool')], env: { METRICOOL_ACCESS_TOKEN: mc.accessToken, METRICOOL_MCP_URL: this.config.metricool.mcpUrl, ...(this.config.metricool.brandId ? { METRICOOL_BRAND_ID: this.config.metricool.brandId } : {}) } });
+      else skipped.push({ id: 'metricool', reason: mcReason });
     }
     return { servers, skipped };
   }
@@ -115,7 +123,9 @@ export class RunManager {
     const { servers } = await this.availableServers(mode);
     // The demo week's agent run leaves content out (the sample report stays as recorded), but the
     // assistant's own reads (brief, content page) get the labelled sample content.
-    if (mode === 'demo' && ids.includes('content')) servers.push({ id: 'content', command: process.execPath, args: [SERVER_ENTRY('content')] });
+    for (const extra of ['content', 'metricool'] as const) {
+      if (mode === 'demo' && ids.includes(extra)) servers.push({ id: extra, command: process.execPath, args: [SERVER_ENTRY(extra)] });
+    }
     const specs = servers.filter((s) => ids.includes(s.id));
     const executor = new McpToolExecutor({ servers: specs, mode, clientName: 'mawa-jarvis' });
     try {
@@ -144,6 +154,7 @@ export class RunManager {
       lms: [['get_courses', {}], ['get_upcoming_deadlines', { days: 30 }], ['get_assignments', { days: 30 }]],
       notices: [['list_boards', {}], ['get_notices', { days: 14 }]],
       content: [['get_content_stats', { days: 30 }], ['get_content_plan', { days: 7 }]],
+      metricool: [['get_instagram_posts', { days: 7 }], ['get_best_times', { days: 1 }]],
     };
     const executor = new McpToolExecutor({ servers: [spec], mode: 'real', clientName: 'mawa-api-test' });
     const calls: Array<{ tool: string; ok: boolean; summary?: string; count?: number; error?: string }> = [];

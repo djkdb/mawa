@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { google } from 'googleapis';
 import { moodleToken } from '@mawa/mcp-lms';
+import type { AuthorizationServerMetadata } from '@modelcontextprotocol/sdk/shared/auth.js';
+import { discoverOAuthServerInfo, exchangeAuthorization, refreshAuthorization, registerClient, startAuthorization } from '@modelcontextprotocol/sdk/client/auth.js';
 import type { AppConfig } from '../config.js';
 import type { OAuthProviderId, StoredToken, TokenStore } from './token-store.js';
 
@@ -9,15 +11,25 @@ export { DEFAULT_GITHUB_SCOPES, githubScopesFromEnv } from './scopes.js';
 
 export type IntegrationStatus = 'not_configured' | 'disconnected' | 'connected';
 
-/** OAuth 2.0 authorization-code flow for GitHub and Google. Secrets stay on the server. */
+/** Read only: Metricool's MCP also has scheduling tools, which need mcp:write. That scope is never asked for. */
+export const METRICOOL_SCOPE = 'mcp:read';
+
+type Pending = { provider: OAuthProviderId; createdAt: number; metricool?: { codeVerifier: string; clientId: string; authServer: string; resource: string; metadata: AuthorizationServerMetadata } };
+
+/**
+ * OAuth 2.0 authorization-code flow for GitHub, Google and Metricool. Secrets stay on the server.
+ * Metricool is an MCP authorization server: discovery, dynamic client registration and PKCE, so
+ * there is nothing to set up in .env (the MCP SDK's client helpers do each step).
+ */
 export class OAuthService {
-  private pendingStates = new Map<string, { provider: OAuthProviderId; createdAt: number }>();
+  private pendingStates = new Map<string, Pending>();
   private envAccount: string | undefined;
 
   constructor(private readonly config: AppConfig, private readonly store: TokenStore) {}
 
   isConfigured(provider: OAuthProviderId): boolean {
     if (provider === 'lms') return true; // no client registration: the user's own LMS login mints a token
+    if (provider === 'metricool') return true; // registers itself (dynamic client registration)
     const c = provider === 'github' ? this.config.github : this.config.google;
     return Boolean(c.clientId && c.clientSecret);
   }
@@ -63,9 +75,25 @@ export class OAuthService {
     return `${this.config.publicUrl}/auth/${provider}/callback`;
   }
 
-  startUrl(provider: OAuthProviderId): string {
+  async startUrl(provider: OAuthProviderId, fetchImpl: typeof fetch = fetch): Promise<string> {
     if (!this.isConfigured(provider)) throw new Error(`${provider} OAuth is not configured (set client id/secret in .env)`);
     const state = randomBytes(16).toString('hex');
+    if (provider === 'metricool') {
+      const server = this.config.metricool.mcpUrl;
+      const info = await discoverOAuthServerInfo(server, { fetchFn: fetchImpl });
+      const meta = info.authorizationServerMetadata;
+      if (!meta) throw new Error('Metricool authorization server metadata not found');
+      const resource = info.resourceMetadata?.resource ?? server;
+      const client = await registerClient(info.authorizationServerUrl, {
+        metadata: meta,
+        clientMetadata: { client_name: 'mawa (personal assistant, read only)', redirect_uris: [this.redirectUri('metricool')], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none', scope: METRICOOL_SCOPE },
+        scope: METRICOOL_SCOPE,
+        fetchFn: fetchImpl,
+      });
+      const { authorizationUrl, codeVerifier } = await startAuthorization(info.authorizationServerUrl, { metadata: meta, clientInformation: client, redirectUrl: this.redirectUri('metricool'), scope: METRICOOL_SCOPE, state, resource });
+      this.pendingStates.set(state, { provider, createdAt: Date.now(), metricool: { codeVerifier, clientId: client.client_id, authServer: info.authorizationServerUrl, resource, metadata: meta } });
+      return authorizationUrl.toString();
+    }
     this.pendingStates.set(state, { provider, createdAt: Date.now() });
     if (provider === 'github') {
       const u = new URL('/login/oauth/authorize', this.config.github.oauthUrl);
@@ -80,19 +108,20 @@ export class OAuthService {
     return client.generateAuthUrl({ access_type: 'offline', prompt: 'consent', scope: GOOGLE_SCOPES, state });
   }
 
-  private consumeState(state: string | undefined, provider: OAuthProviderId): void {
+  private consumeState(state: string | undefined, provider: OAuthProviderId): Pending {
     const pending = state ? this.pendingStates.get(state) : undefined;
     if (!pending || pending.provider !== provider || Date.now() - pending.createdAt > 10 * 60_000) {
       throw new Error('Invalid or expired OAuth state');
     }
     this.pendingStates.delete(state!);
+    return pending;
   }
 
   async handleCallback(provider: OAuthProviderId, params: { code?: string | undefined; state?: string | undefined; error?: string | undefined }): Promise<StoredToken> {
     if (params.error) throw new Error(`OAuth error from ${provider}: ${params.error}`);
-    this.consumeState(params.state, provider);
+    const pending = this.consumeState(params.state, provider);
     if (!params.code) throw new Error('Missing authorization code');
-    const token = provider === 'github' ? await this.exchangeGithub(params.code) : await this.exchangeGoogle(params.code);
+    const token = provider === 'github' ? await this.exchangeGithub(params.code) : provider === 'metricool' ? await this.exchangeMetricool(params.code, pending) : await this.exchangeGoogle(params.code);
     await this.store.set(token);
     return token;
   }
@@ -181,6 +210,33 @@ export class OAuthService {
     };
     await this.store.set(updated);
     return updated;
+  }
+
+  private async exchangeMetricool(code: string, pending: Pending, fetchImpl: typeof fetch = fetch): Promise<StoredToken> {
+    const m = pending.metricool;
+    if (!m) throw new Error('Metricool sign-in was not started here');
+    const t = await exchangeAuthorization(m.authServer, { metadata: m.metadata, clientInformation: { client_id: m.clientId }, authorizationCode: code, codeVerifier: m.codeVerifier, redirectUri: this.redirectUri('metricool'), resource: m.resource, fetchFn: fetchImpl });
+    // A grant wider than read-only is refused rather than stored: the assistant must not be able to schedule posts.
+    if (t.scope && t.scope.split(/\s+/).includes('mcp:write')) throw new Error('Metricool granted write access; refusing (read only)');
+    return { provider: 'metricool', accessToken: t.access_token, ...(t.refresh_token ? { refreshToken: t.refresh_token } : {}), ...(t.expires_in ? { expiresAt: Date.now() + t.expires_in * 1000 } : {}), scope: t.scope ?? METRICOOL_SCOPE, clientId: m.clientId, connectedAt: new Date().toISOString() };
+  }
+
+  /** A Metricool access token valid for at least a minute (refreshed with the registered client id). */
+  async freshMetricoolToken(fetchImpl: typeof fetch = fetch): Promise<StoredToken | null> {
+    const stored = this.store.get('metricool');
+    if (!stored) return null;
+    if (!stored.expiresAt || stored.expiresAt - Date.now() > 60_000 || !stored.refreshToken || !stored.clientId) return stored;
+    const info = await discoverOAuthServerInfo(this.config.metricool.mcpUrl, { fetchFn: fetchImpl });
+    const t = await refreshAuthorization(info.authorizationServerUrl, { ...(info.authorizationServerMetadata ? { metadata: info.authorizationServerMetadata } : {}), clientInformation: { client_id: stored.clientId }, refreshToken: stored.refreshToken, resource: info.resourceMetadata?.resource ?? this.config.metricool.mcpUrl, fetchFn: fetchImpl });
+    const updated: StoredToken = { ...stored, accessToken: t.access_token, ...(t.refresh_token ? { refreshToken: t.refresh_token } : {}), ...(t.expires_in ? { expiresAt: Date.now() + t.expires_in * 1000 } : {}) };
+    await this.store.set(updated);
+    return updated;
+  }
+
+  /** After connecting: which Metricool brand (account label) the token reads, for the connection card. */
+  async setAccount(provider: OAuthProviderId, account: string): Promise<void> {
+    const t = this.store.get(provider);
+    if (t && t.account !== account) await this.store.set({ ...t, account });
   }
 
   /**

@@ -47,6 +47,10 @@ const EnvSchema = z.object({
   /** The insta_auto folder on this PC: its Metricool snapshots and weekly plan are read (never written). */
   INSTA_AUTO_DIR: z.string().optional(),
   LMS_BASE_URL: z.string().default('https://lms.chungbuk.ac.kr'),
+  /** Metricool's MCP server (OAuth with dynamic registration, nothing to set up); a fake one in tests. */
+  METRICOOL_MCP_URL: z.string().optional(),
+  /** Which Metricool brand, when the account has several (default: the one with Instagram). */
+  METRICOOL_BRAND_ID: z.string().optional(),
   /** Hash-chained audit log (JSONL). Default: .tokens/audit.jsonl (git-ignored). */
   AUDIT_LOG_PATH: z.string().optional(),
   /** Ed25519 key that signs audit lines (PEM). Created on first start. Default: .tokens/audit-signing-key.pem. */
@@ -66,6 +70,7 @@ export interface AppConfig {
   github: { clientId?: string; clientSecret?: string; envToken?: string; oauthUrl: string; apiUrl: string; /** [] for a GitHub App (permissions come from the app). */ scopes: string[] };
   google: { clientId?: string; clientSecret?: string };
   lms: { baseUrl: string };
+  metricool: { mcpUrl: string; brandId?: string };
   encryptionKey?: string;
   tokenStorePath: string;
   runStorePath: string;
@@ -98,6 +103,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       scopes: githubScopesFromEnv(env),
     },
     lms: { baseUrl: e.LMS_BASE_URL },
+    metricool: { mcpUrl: metricoolUrl(e.METRICOOL_MCP_URL), ...(e.METRICOOL_BRAND_ID ? { brandId: e.METRICOOL_BRAND_ID.trim() } : {}) },
     google: { ...(e.GOOGLE_CLIENT_ID ? { clientId: e.GOOGLE_CLIENT_ID } : {}), ...(e.GOOGLE_CLIENT_SECRET ? { clientSecret: e.GOOGLE_CLIENT_SECRET } : {}) },
     ...(e.SESSION_ENCRYPTION_KEY ? { encryptionKey: e.SESSION_ENCRYPTION_KEY } : {}),
     tokenStorePath: e.TOKEN_STORE_PATH ?? resolve(root, '.tokens', 'tokens.enc.json'),
@@ -124,6 +130,14 @@ export function discordUrl(raw: string): string {
 }
 
 /** Tokens are sent to these hosts, so an override must be https, or plain http only on this machine. */
+/** Tokens are sent there: https only (http://localhost for tests); path kept (…/mcp). */
+function metricoolUrl(raw: string | undefined): string {
+  const fallback = 'https://ai.metricool.com/mcp';
+  if (!raw) return fallback;
+  const origin = safeBaseUrl(raw, fallback, 'METRICOOL_MCP_URL');
+  return `${origin}${new URL(raw).pathname}`;
+}
+
 export function safeBaseUrl(raw: string | undefined, fallback: string, name: string): string {
   if (!raw) return fallback;
   const u = new URL(raw);

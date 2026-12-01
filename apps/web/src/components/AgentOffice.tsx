@@ -19,9 +19,9 @@ const H = 225;
 const CORRIDOR = 115;
 type Spot = { x: number; y: number };
 /** School notices share the eCampus desk (both are 학사). */
-type Desk = Exclude<McpServerId, 'notices' | 'content'>;
-/** Instagram content is the user's own output, like commits, so it shares the GitHub desk. */
-const deskOf = (id: McpServerId): Desk => (id === 'notices' ? 'lms' : id === 'content' ? 'github' : id);
+type Desk = Exclude<McpServerId, 'notices' | 'content' | 'metricool'>;
+/** Instagram (insta_auto files, Metricool) is the user's own output, like commits, so it shares the GitHub desk. */
+const deskOf = (id: McpServerId): Desk => (id === 'notices' ? 'lms' : id === 'content' || id === 'metricool' ? 'github' : id);
 type RoomId = Desk | 'agent' | 'ai';
 type Room = { x: number; y: number; w: number; h: number; door: number; label: string; neon: string; sign: string };
 const TOP = { y: 22, h: 78 };

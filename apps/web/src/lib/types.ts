@@ -1,4 +1,4 @@
-import type { AgentEvent, AgentMode, AuditRow, Chained, ChainCheck, DataPolicy, McpServerId, TrackerItem, TrackerItemInput, TrackerSuggestion, WeeklyWorkReport, ContentPost, ContentSlot } from '@mawa/shared';
+import type { AgentEvent, AgentMode, AuditRow, Chained, ChainCheck, DataPolicy, McpServerId, TrackerItem, TrackerItemInput, TrackerSuggestion, WeeklyWorkReport, ContentPost, ContentSlot, BestTime } from '@mawa/shared';
 
 export type IntegrationStatus = 'not_configured' | 'disconnected' | 'connected';
 
@@ -12,6 +12,8 @@ export interface Status {
     github: { status: IntegrationStatus; account: string | null; connectUrl: string; scopes?: string[]; /** 'env': MAWA_GITHUB_TOKEN on the server, nothing to disconnect here. */ source?: 'oauth' | 'env' | null };
     google: { status: IntegrationStatus; account: string | null; connectUrl: string; services: string[]; scopes?: string[] };
     lms?: { status: IntegrationStatus; account: string | null; connectUrl: string; baseUrl: string };
+    /** Older API servers don't report it. */
+    metricool?: { status: IntegrationStatus; account: string | null; connectUrl: string; scopes: string[] };
   };
   realMode: { available: boolean; servers: string[]; skipped: Array<{ id: string; reason: string }> };
   /** The server-owned base policy; a run can only be stricter. */
@@ -92,7 +94,7 @@ export interface TrackerApi {
 
 export interface JarvisStatus { briefTimes: string[]; discord: boolean; /** INSTA_AUTO_DIR is set (real) — the demo always has the sample. */ content?: boolean; persistent: boolean; lastBrief: { at: string; kind: string; text: string; discord: string } | null }
 /** Briefs: status and "send now". Demo: composed in the browser from the recorded run, never sent. */
-export interface ContentView { configured: boolean; posts: ContentPost[]; plan: ContentSlot[]; ageDays: number | null; summary: string }
+export interface ContentView { configured: boolean; posts: ContentPost[]; plan: ContentSlot[]; bestTimes?: BestTime[]; ageDays: number | null; summary: string; source?: 'metricool' | 'insta_auto' | null; plannedFrom?: 'insta_auto' | null }
 export interface NoticeBoards { sources: Array<{ name: string; url: string }>; keywords: string[] }
 export interface JarvisApi {
   status(): Promise<JarvisStatus>;
@@ -113,7 +115,7 @@ export interface AgentClient {
   fetchRun(runId: string): Promise<RunRecord>;
   /** Recent runs, newest first (without events). */
   listRuns(): Promise<RunSummary[]>;
-  disconnect(provider: 'github' | 'google' | 'lms'): Promise<void>;
+  disconnect(provider: 'github' | 'google' | 'lms' | 'metricool'): Promise<void>;
   /** The stored audit log (not rebuilt from events). */
   getAudit(): Promise<AuditLog>;
   /** CBNU eCampus (Moodle): exchange id/password for a token on the API server. */

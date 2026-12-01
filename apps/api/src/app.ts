@@ -104,6 +104,7 @@ export function createApp(deps: AppDeps) {
       integrations: {
         github: { status: oauth.status('github'), account: oauth.account('github') ?? null, connectUrl: '/auth/github/start', scopes: config.github.scopes, source: oauth.source('github') },
         lms: { status: oauth.status('lms'), account: oauth.account('lms') ?? null, connectUrl: '/auth/lms/connect', baseUrl: config.lms.baseUrl },
+        metricool: { status: oauth.status('metricool'), account: oauth.account('metricool') ?? null, connectUrl: '/auth/metricool/start', scopes: ['mcp:read'] },
         google: { status: oauth.status('google'), account: oauth.account('google') ?? null, connectUrl: '/auth/google/start', services: ['gmail', 'calendar'], scopes: GOOGLE_SCOPES },
       },
       realMode: { available: real.servers.length > 0, servers: real.servers.map((s) => s.id), skipped: real.skipped },
@@ -114,7 +115,7 @@ export function createApp(deps: AppDeps) {
   trackerRoutes(app, runs, deps.jarvis);
 
   /** The assistant: where briefs go, when, and the last one sent. Never returns the webhook URL. */
-  app.get('/api/jarvis', (c) => c.json({ briefTimes: config.jarvis.briefTimes, discord: Boolean(config.jarvis.discordWebhook), content: Boolean(config.jarvis.instaAutoDir), persistent: deps.jarvis.persistent, lastBrief: deps.jarvis.get().lastBrief ?? null }));
+  app.get('/api/jarvis', (c) => c.json({ briefTimes: config.jarvis.briefTimes, discord: Boolean(config.jarvis.discordWebhook), content: Boolean(config.jarvis.instaAutoDir) || oauth.status('metricool') === 'connected', persistent: deps.jarvis.persistent, lastBrief: deps.jarvis.get().lastBrief ?? null }));
   const Boards = z.object({ sources: z.array(z.object({ name: z.string().trim().min(1).max(30), url: z.url().refine((u) => /^https?:\/\//.test(u), 'http(s) only') })).max(10), keywords: z.array(z.string().trim().min(1).max(20)).max(30).optional() });
   app.get('/api/jarvis/notices', (c) => c.json({ sources: deps.jarvis.get().noticeSources ?? [], keywords: deps.jarvis.get().noticeKeywords ?? DEFAULT_NOTICE_KEYWORDS }));
   app.put('/api/jarvis/notices', async (c) => {
@@ -126,7 +127,7 @@ export function createApp(deps: AppDeps) {
   /** Instagram: recent posts' numbers and the posting plan, read from insta_auto's files on this PC. */
   app.get('/api/jarvis/content', async (c) => {
     const v = await readContent(runs, 30, 7);
-    return c.json(v ? { configured: true, ...v } : { configured: false, posts: [], plan: [], ageDays: null, summary: '' });
+    return c.json(v ? { configured: true, ...v } : { configured: false, posts: [], plan: [], bestTimes: [], ageDays: null, summary: '', source: null, plannedFrom: null });
   });
   const BriefBody = z.object({ kind: z.enum(['morning', 'evening', 'weekly']).default('morning'), send: z.boolean().default(true) });
   app.post('/api/jarvis/brief', async (c) => {
@@ -209,14 +210,14 @@ export function createApp(deps: AppDeps) {
   });
 
   // ---- OAuth ------------------------------------------------------------
-  const ProviderParam = z.enum(['github', 'google']);
-  const AnyProvider = z.enum(['github', 'google', 'lms']);
+  const ProviderParam = z.enum(['github', 'google', 'metricool']);
+  const AnyProvider = z.enum(['github', 'google', 'lms', 'metricool']);
 
-  app.get('/auth/:provider/start', (c) => {
+  app.get('/auth/:provider/start', async (c) => {
     const p = ProviderParam.safeParse(c.req.param('provider'));
     if (!p.success) return c.json({ error: 'Unknown provider' }, 404);
     try {
-      return c.redirect(oauth.startUrl(p.data));
+      return c.redirect(await oauth.startUrl(p.data));
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : String(err) }, 400);
     }

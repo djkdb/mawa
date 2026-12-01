@@ -51,10 +51,10 @@ export default function App() {
     if (IS_DEMO_BUILD && !(route === 'report' && param)) showRecorded();
     if (IS_DEMO_BUILD) return;
     const q = new URLSearchParams(window.location.search);
-    const NAMES: Record<string, string> = { github: 'GitHub', google: 'Google', lms: 'eCampus' };
+    const NAMES: Record<string, string> = { github: 'GitHub', google: 'Google', lms: 'eCampus', metricool: 'Metricool' };
     const connected = q.get('connected');
     if (connected) setNotice(`${NAMES[connected] ?? connected} 연결됨. 홈에서 질문을 실행하세요.`);
-    if (q.get('auth_error')) setNotice(`${q.get('auth_error') === 'google' ? 'Google' : 'GitHub'} 연결에 실패했습니다. 자세한 원인은 API 서버 로그에 남습니다.`);
+    if (q.get('auth_error')) setNotice(`${NAMES[q.get('auth_error') ?? ''] ?? 'GitHub'} 연결에 실패했습니다. 자세한 원인은 API 서버 로그에 남습니다.`);
     if (q.has('connected') || q.has('auth_error')) window.history.replaceState({}, '', `/${window.location.hash}`);
   }, [showRecorded]);
 
