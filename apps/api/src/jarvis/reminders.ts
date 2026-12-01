@@ -8,7 +8,7 @@ import type { JarvisStore } from './store.js';
  * 24 h before ("내일") and 3 h before ("곧"), once each; nothing goes out 00:00–08:00 KST (it waits for
  * 08:00 if still ahead). Sources: open tracker items' dates and eCampus deadlines not yet done.
  */
-export interface Due { key: string; title: string; label: string; at: string; url?: string }
+export interface Due { key: string; title: string; label: string; at: string; url?: string; /** tracker | lms */ from?: 'tracker' | 'lms' }
 export interface Reminder { due: Due; when: 'day' | 'soon'; text: string }
 
 const DAY = 24 * 3_600_000;
@@ -47,13 +47,13 @@ export function reminderMessage(rs: Reminder[]): string {
 }
 
 /** Tracker dates + eCampus deadlines, as reminder candidates. */
-export async function collectDue(runs: RunManager, items: TrackerItem[], now: Date): Promise<Due[]> {
-  const fromTracker: Due[] = upcomingDates(items, now, 2).map((u) => ({ key: `trk:${u.item.id}:${u.date.label}`, title: u.item.title, label: u.date.label, at: u.date.at, ...(u.item.url ? { url: u.item.url } : {}) }));
+export async function collectDue(runs: RunManager, items: TrackerItem[], now: Date, days = 2): Promise<Due[]> {
+  const fromTracker: Due[] = upcomingDates(items, now, days).map((u) => ({ key: `trk:${u.item.id}:${u.date.label}`, from: 'tracker' as const, title: u.item.title, label: u.date.label, at: u.date.at, ...(u.item.url ? { url: u.item.url } : {}) }));
   const fromLms = await runs.withSources(['lms'], async (call, connected) => {
     if (!connected.includes('lms')) return [];
-    const r = await call('lms', 'get_upcoming_deadlines', { days: 2 });
+    const r = await call('lms', 'get_upcoming_deadlines', { days });
     return ((r?.data ?? []) as Array<{ sourceId: string; course: string; title: string; due: string; action: string | null; url: string | null }>)
-      .map((d) => ({ key: d.sourceId, title: `${d.course} ${d.title}`.trim(), label: d.action ?? '마감', at: d.due, ...(d.url ? { url: d.url } : {}) }));
+      .map((d) => ({ key: d.sourceId, from: 'lms' as const, title: `${d.course} ${d.title}`.trim(), label: d.action ?? '마감', at: d.due, ...(d.url ? { url: d.url } : {}) }));
   }).catch(() => [] as Due[]);
   return [...fromTracker, ...fromLms];
 }

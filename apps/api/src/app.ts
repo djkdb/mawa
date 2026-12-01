@@ -3,7 +3,7 @@ import { Hono, type Context, type Next } from 'hono';
 import { cors } from 'hono/cors';
 import { streamSSE } from 'hono/streaming';
 import { z } from 'zod';
-import { AgentModeSchema, DataPolicySchema, McpServerIdSchema, PROJECT, tightenPolicy, type AuditRow } from '@mawa/shared';
+import { AgentModeSchema, DEMO_NOW, DataPolicySchema, McpServerIdSchema, PROJECT, tightenPolicy, type AuditRow } from '@mawa/shared';
 import { GOOGLE_SCOPES, OAuthService } from './auth/oauth.js';
 import { TokenStore } from './auth/token-store.js';
 import type { AppConfig } from './config.js';
@@ -12,10 +12,11 @@ import { EncryptedRunStore } from './agent/encrypted-run-store.js';
 import { RunManager } from './agent/run-manager.js';
 import { JarvisStore } from './jarvis/store.js';
 import { trackerRoutes } from './jarvis/tracker-routes.js';
-import { runBrief, type BriefContributor } from './jarvis/brief.js';
+import { dueSlot, runBrief, type BriefContributor } from './jarvis/brief.js';
 import { DEFAULT_NOTICE_KEYWORDS, noticesContributor } from './jarvis/notices.js';
 import { contentContributor, readContent } from './jarvis/content.js';
 import { readStudy, studyContributor } from './jarvis/study.js';
+import { collectDue } from './jarvis/reminders.js';
 
 export interface AppDeps {
   config: AppConfig;
@@ -132,6 +133,33 @@ export function createApp(deps: AppDeps) {
     const v = await readContent(runs, 30, 7);
     return c.json(v ? { configured: true, ...v } : { configured: false, posts: [], plan: [], bestTimes: [], ageDays: null, summary: '', source: null, plannedFrom: null });
   });
+  /**
+   * 오늘: what is due in the next 7 days (tracker + eCampus, soonest first), what waits for a yes/no,
+   * what is broken, and when the next brief goes out. One call for the page; reads only.
+   */
+  app.get('/api/jarvis/today', async (c) => {
+    const now = runs.mode === 'demo' ? new Date(DEMO_NOW) : new Date();
+    const s = deps.jarvis.get();
+    const [due, broken] = await Promise.all([collectDue(runs, s.items, now, 7), runs.brokenSources().catch(() => [])]);
+    // The next brief: the first slot ahead today or tomorrow that would be due (same rule as the scheduler).
+    let nextBrief: { at: string; kind: string } | null = null;
+    for (let m = 1; m <= 48 * 60 && config.jarvis.discordWebhook && config.jarvis.briefTimes.length; m += 1) {
+      const t = new Date(now.getTime() + m * 60_000);
+      const d = dueSlot(config.jarvis.briefTimes, t, [], 0);
+      if (d) { nextBrief = { at: t.toISOString(), kind: d.kind }; break; }
+    }
+    return c.json({
+      now: now.toISOString(),
+      mode: runs.mode,
+      due: due.filter((d) => Date.parse(d.at) >= now.getTime()).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).slice(0, 20),
+      suggestions: s.suggestions.length,
+      broken,
+      nextBrief,
+      discord: Boolean(config.jarvis.discordWebhook),
+      lastBrief: s.lastBrief ?? null,
+    });
+  });
+
   /** Baekjoon: the handle (public solved.ac profile) and what it shows now. */
   app.get('/api/jarvis/solvedac', async (c) => c.json({ handle: deps.jarvis.get().solvedacHandle ?? null, credentials: Boolean(config.solvedac.clientId && config.solvedac.clientSecret), study: await readStudy(runs) }));
   app.put('/api/jarvis/solvedac', async (c) => {

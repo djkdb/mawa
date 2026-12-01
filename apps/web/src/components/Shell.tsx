@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Briefcase, CircleHelp, Code2, FileText, History, Home, Monitor, Moon, Plug, ScrollText, Settings, Sun, X } from 'lucide-react';
+import { Briefcase, Sunrise, CircleHelp, Code2, FileText, History, Home, Monitor, Moon, Plug, ScrollText, Settings, Sun, X } from 'lucide-react';
 import { IS_DEMO_BUILD, REPO_URL, type Status } from '../lib/client.js';
 import { useTheme, type ThemePref } from '../lib/theme.js';
 import { hrefFor, type Route } from '../lib/useHashRoute.js';
@@ -10,6 +10,7 @@ import { ModeBadge } from './ModeBadge.js';
 
 const NAV: Array<{ id: Route; label: string; icon: typeof Home }> = [
   { id: 'home', label: '홈', icon: Home },
+  { id: 'today', label: '오늘', icon: Sunrise },
   { id: 'report', label: '리포트', icon: FileText },
   { id: 'tracker', label: '커리어·활동', icon: Briefcase },
   { id: 'runs', label: '실행 기록', icon: History },
@@ -17,7 +18,9 @@ const NAV: Array<{ id: Route; label: string; icon: typeof Home }> = [
   { id: 'connections', label: '연결', icon: Plug },
   { id: 'settings', label: '설정', icon: Settings },
 ];
-export const ROUTE_TITLE: Record<Route, string> = { home: '홈', report: '리포트', tracker: '커리어·활동', runs: '실행 기록', audit: '감사 로그', connections: '연결된 소스', settings: '설정' };
+/** Eight tabs share a phone's width: one-word labels there (the full name stays for screen readers). */
+const SHORT: Partial<Record<Route, string>> = { tracker: '커리어', runs: '기록', audit: '데이터', connections: '연결' };
+export const ROUTE_TITLE: Record<Route, string> = { home: '홈', today: '오늘', report: '리포트', tracker: '커리어·활동', runs: '실행 기록', audit: '감사 로그', connections: '연결된 소스', settings: '설정' };
 
 const THEMES: Array<{ id: ThemePref; label: string; Icon: typeof Sun }> = [
   { id: 'system', label: '시스템 설정 따르기', Icon: Monitor },
@@ -114,7 +117,7 @@ export function Shell({ route, reportHref, navigate, status, children, persona: 
         <nav aria-label="주 메뉴" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface lg:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
           {nav.map((n) => (
             <a key={n.id} href={href(n.id)} onClick={(e) => go(e, n.id)} aria-current={route === n.id ? 'page' : undefined} className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-[11px] ${route === n.id ? 'font-semibold text-accent' : 'text-text-3'}`}>
-              <n.icon className="h-5 w-5" aria-hidden /> {n.label}
+              <n.icon className="h-5 w-5" aria-hidden /> <span className="whitespace-nowrap" aria-hidden>{SHORT[n.id] ?? n.label}</span><span className="sr-only">{n.label}</span>
             </a>
           ))}
         </nav>

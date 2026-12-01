@@ -332,3 +332,14 @@ describe('백준 (solved.ac)', () => {
     expect(JSON.stringify(s2)).not.toContain('not-a-real-secret');
   });
 });
+
+describe('오늘', () => {
+  it('demo: dated things in the next 7 days, soonest first, eCampus included; no brief scheduled without Discord', async () => {
+    const app = await makeApp();
+    const v = (await (await app.request('/api/jarvis/today')).json()) as { due: Array<{ from: string; title: string; at: string }>; nextBrief: unknown; discord: boolean; broken: unknown[] };
+    expect(v.due.length).toBeGreaterThan(0);
+    expect(v.due.some((d) => d.from === 'lms')).toBe(true);
+    expect([...v.due].sort((a, b) => a.at.localeCompare(b.at))).toEqual(v.due);
+    expect(v).toMatchObject({ nextBrief: null, discord: false, broken: [] });
+  }, 30_000);
+});

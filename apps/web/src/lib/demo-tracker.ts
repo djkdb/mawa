@@ -1,5 +1,5 @@
 import sample from '@mawa/shared/demo/content-sample.json';
-import { DEMO_NOW, briefToText, composeBrief, contentBriefLines, studyBriefLines, type StudyView, type BestTime, type ContentPost, type ContentSlot, detectSuggestions, stagesOf, type TrackerItem, type TrackerItemInput, type WeeklyWorkReport } from '@mawa/shared';
+import { DEMO_NOW, upcomingDates, briefToText, composeBrief, contentBriefLines, studyBriefLines, type StudyView, type BestTime, type ContentPost, type ContentSlot, detectSuggestions, stagesOf, type TrackerItem, type TrackerItemInput, type WeeklyWorkReport } from '@mawa/shared';
 import demoRuns from '@mawa/shared/demo/demo-runs.json';
 import { persona } from './persona.js';
 import type { JarvisApi, TrackerApi, TrackerState } from './types.js';
@@ -94,6 +94,12 @@ export const demoJarvis: JarvisApi = {
   async saveNotices() { throw new Error('데모에서는 게시판을 바꿀 수 없어요'); },
   async solvedac() { return { handle: 'sample_student', credentials: true, study: demoStudy() }; },
   async saveSolvedac() { throw new Error('데모에서는 백준 아이디를 바꿀 수 없어요'); },
+  async today() {
+    const s = read();
+    const now = new Date(DEMO_NOW);
+    const due = upcomingDates(s.items, now, 7).map((u) => ({ key: `trk:${u.item.id}:${u.date.label}`, from: 'tracker' as const, title: u.item.title, label: u.date.label, at: u.date.at }));
+    return { now: now.toISOString(), mode: 'demo' as const, due, suggestions: s.suggestions.length, broken: [], nextBrief: null, discord: false, lastBrief: null };
+  },
   async content() { const c = demoContent(); return { configured: true, ...c, summary: '' }; },
   async brief(kind) {
     const s = read();

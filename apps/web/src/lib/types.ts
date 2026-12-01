@@ -95,6 +95,8 @@ export interface TrackerApi {
 
 export interface JarvisStatus { briefTimes: string[]; discord: boolean; /** INSTA_AUTO_DIR is set (real) — the demo always has the sample. */ content?: boolean; persistent: boolean; lastBrief: { at: string; kind: string; text: string; discord: string } | null }
 /** Briefs: status and "send now". Demo: composed in the browser from the recorded run, never sent. */
+/** 오늘: everything dated in the next 7 days, what waits for the user, what is broken. */
+export interface TodayView { now: string; mode: AgentMode; due: Array<{ key: string; from?: 'tracker' | 'lms'; title: string; label: string; at: string; url?: string }>; suggestions: number; broken: Array<{ id: string; reason: string }>; nextBrief: { at: string; kind: string } | null; discord: boolean; lastBrief: { at: string; kind: string; text: string; discord: string } | null }
 export interface ContentView { configured: boolean; posts: ContentPost[]; plan: ContentSlot[]; bestTimes?: BestTime[]; ageDays: number | null; summary: string; source?: 'metricool' | 'insta_auto' | null; plannedFrom?: 'insta_auto' | null }
 export interface NoticeBoards { sources: Array<{ name: string; url: string }>; keywords: string[] }
 export interface JarvisApi {
@@ -103,6 +105,7 @@ export interface JarvisApi {
   saveNotices(b: NoticeBoards): Promise<void>;
   /** Instagram posts' numbers and the posting plan (insta_auto's files). */
   content(): Promise<ContentView>;
+  today(): Promise<TodayView>;
   /** Baekjoon: the saved handle and what solved.ac shows (null when no handle). */
   solvedac(): Promise<{ handle: string | null; /** SOLVEDAC_CLIENT_ID/SECRET set on the server (API v4 needs them). */ credentials?: boolean; study: StudyView | null }>;
   saveSolvedac(handle: string): Promise<void>;
