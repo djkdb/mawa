@@ -44,6 +44,8 @@ const EnvSchema = z.object({
   DISCORD_WEBHOOK_URL: z.string().optional(),
   /** Brief times in Asia/Seoul, e.g. "08:00,22:00". "off" disables the schedule. */
   JARVIS_BRIEF_TIMES: z.string().default('08:00,22:00'),
+  /** The insta_auto folder on this PC: its Metricool snapshots and weekly plan are read (never written). */
+  INSTA_AUTO_DIR: z.string().optional(),
   LMS_BASE_URL: z.string().default('https://lms.chungbuk.ac.kr'),
   /** Hash-chained audit log (JSONL). Default: .tokens/audit.jsonl (git-ignored). */
   AUDIT_LOG_PATH: z.string().optional(),
@@ -67,7 +69,7 @@ export interface AppConfig {
   encryptionKey?: string;
   tokenStorePath: string;
   runStorePath: string;
-  jarvis: { storePath: string; discordWebhook?: string; briefTimes: string[] };
+  jarvis: { storePath: string; discordWebhook?: string; briefTimes: string[]; instaAutoDir?: string };
   auditLogPath: string;
   auditSigningKeyPath: string;
   /** The base policy every run starts from, and where it came from. */
@@ -103,6 +105,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     jarvis: {
       storePath: e.JARVIS_STORE_PATH ?? resolve(root, '.tokens', 'jarvis.enc.json'),
       ...(e.DISCORD_WEBHOOK_URL ? { discordWebhook: discordUrl(e.DISCORD_WEBHOOK_URL) } : {}),
+      ...(e.INSTA_AUTO_DIR ? { instaAutoDir: resolve(e.INSTA_AUTO_DIR) } : {}),
       briefTimes: e.JARVIS_BRIEF_TIMES.trim() === 'off' ? [] : e.JARVIS_BRIEF_TIMES.split(',').map((t) => t.trim()).filter((t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)),
     },
     auditLogPath: e.AUDIT_LOG_PATH ?? resolve(root, '.tokens', 'audit.jsonl'),

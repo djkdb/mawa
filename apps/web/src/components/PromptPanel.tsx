@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlarmClock, ArrowRight, Briefcase, CalendarDays, CircleAlert, ClipboardList, GraduationCap, GitBranch, Mail, Megaphone, type LucideIcon } from 'lucide-react';
+import { AlarmClock, ArrowRight, Briefcase, CalendarDays, CircleAlert, Clapperboard, ClipboardList, GraduationCap, GitBranch, Mail, Megaphone, type LucideIcon } from 'lucide-react';
 import type { AgentMode, McpServerId } from '@mawa/shared';
 import { IS_DEMO_BUILD, demoExamples, type Status } from '../lib/client.js';
 import { EXAMPLE_META, SERVER_COLOR, SERVER_NAME } from '../lib/copy.js';
 
-const ICON: Record<McpServerId, React.ReactNode> = { github: <GitBranch className="h-3.5 w-3.5" aria-hidden />, gmail: <Mail className="h-3.5 w-3.5" aria-hidden />, calendar: <CalendarDays className="h-3.5 w-3.5" aria-hidden />, lms: <GraduationCap className="h-3.5 w-3.5" aria-hidden />, notices: <Megaphone className="h-3.5 w-3.5" aria-hidden /> };
+const ICON: Record<McpServerId, React.ReactNode> = { github: <GitBranch className="h-3.5 w-3.5" aria-hidden />, gmail: <Mail className="h-3.5 w-3.5" aria-hidden />, calendar: <CalendarDays className="h-3.5 w-3.5" aria-hidden />, lms: <GraduationCap className="h-3.5 w-3.5" aria-hidden />, notices: <Megaphone className="h-3.5 w-3.5" aria-hidden />, content: <Clapperboard className="h-3.5 w-3.5" aria-hidden /> };
 
 const EX_ICON: Record<string, { Icon: LucideIcon; color: string }> = {
   'worker-weekly': { Icon: ClipboardList, color: 'var(--color-accent)' },

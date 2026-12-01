@@ -43,6 +43,10 @@ else if (/^[0-9a-fA-F]{64}$/.test(env.SESSION_ENCRYPTION_KEY.trim())) ok('SESSIO
 if (!has('DISCORD_WEBHOOK_URL')) warn('DISCORD_WEBHOOK_URL 없음 → 브리핑은 설정 화면 미리보기만 (선택)', 'Discord 채널 설정 → 연동 → 웹후크 → 새 웹후크 → URL 복사 → .env에 DISCORD_WEBHOOK_URL=');
 else if (/^https:\/\/(ptb\.|canary\.)?discord(app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(env.DISCORD_WEBHOOK_URL.trim())) ok(`Discord 웹훅 있음 · 브리핑 ${env.JARVIS_BRIEF_TIMES || '08:00,22:00'} (서버가 켜져 있을 때)`);
 else fail('DISCORD_WEBHOOK_URL 형식 오류 (https://discord.com/api/webhooks/숫자/토큰 이어야 함)', 'Discord에서 웹후크 URL을 다시 복사');
+if (!has('INSTA_AUTO_DIR')) warn('INSTA_AUTO_DIR 없음 → 인스타 콘텐츠·브리핑의 콘텐츠 성과는 꺼짐 (선택)', '.env에 INSTA_AUTO_DIR=insta_auto 폴더 경로');
+else if (!existsSync(resolve(env.INSTA_AUTO_DIR.trim(), 'auto.py'))) fail(`INSTA_AUTO_DIR 에 auto.py 가 없음 (${env.INSTA_AUTO_DIR.trim()})`, 'insta_auto 폴더(auto.py 가 있는 곳)의 절대경로를 넣으세요');
+else if (!existsSync(resolve(env.INSTA_AUTO_DIR.trim(), 'data', 'insights'))) warn('insta_auto 에 아직 받은 성과가 없음 (data/insights/)', 'insta_auto 에서 python3 auto.py week --sync');
+else ok('insta_auto 폴더 있음 · 성과·계획을 읽기만 합니다');
 // Google (Gmail + Calendar) is optional; both values or neither.
 if (has('GOOGLE_CLIENT_ID') && has('GOOGLE_CLIENT_SECRET')) ok(`Google OAuth 있음 (Gmail·Calendar) · 승인된 리디렉션 URI: ${env.API_PUBLIC_URL || `http://localhost:${Number(env.API_PORT || 3001)}`}/auth/google/callback`);
 else if (has('GOOGLE_CLIENT_ID') || has('GOOGLE_CLIENT_SECRET')) fail('Google OAuth 값이 하나만 있음', 'GOOGLE_CLIENT_ID와 GOOGLE_CLIENT_SECRET을 둘 다 넣기 (docs/REAL_RUN.md 「Gmail·Google Calendar 연결」)');

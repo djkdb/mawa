@@ -99,6 +99,11 @@ export class RunManager {
     const boards = this.noticeSources();
     if (boards.length) servers.push({ id: 'notices', command: process.execPath, args: [SERVER_ENTRY('notices')], env: { NOTICE_SOURCES: JSON.stringify(boards) } });
     else skipped.push({ id: 'notices', reason: 'No notice boards added' });
+    // Instagram stats and plan from the insta_auto folder on this PC (read-only files; no login here).
+    if (persona !== 'worker') {
+      if (this.config.jarvis.instaAutoDir) servers.push({ id: 'content', command: process.execPath, args: [SERVER_ENTRY('content')], env: { INSTA_AUTO_DIR: this.config.jarvis.instaAutoDir } });
+      else skipped.push({ id: 'content', reason: 'INSTA_AUTO_DIR not set' });
+    }
     return { servers, skipped };
   }
 
@@ -108,6 +113,9 @@ export class RunManager {
    */
   async withSources<T>(ids: McpServerId[], fn: (call: (server: McpServerId, name: string, input: Record<string, unknown>) => Promise<{ summary: string; data: unknown } | null>, connected: McpServerId[]) => Promise<T>, mode: AgentMode = this.config.defaultMode): Promise<T> {
     const { servers } = await this.availableServers(mode);
+    // The demo week's agent run leaves content out (the sample report stays as recorded), but the
+    // assistant's own reads (brief, content page) get the labelled sample content.
+    if (mode === 'demo' && ids.includes('content')) servers.push({ id: 'content', command: process.execPath, args: [SERVER_ENTRY('content')] });
     const specs = servers.filter((s) => ids.includes(s.id));
     const executor = new McpToolExecutor({ servers: specs, mode, clientName: 'mawa-jarvis' });
     try {
@@ -135,6 +143,7 @@ export class RunManager {
       calendar: [['get_upcoming_events', { days: 14, limit: 10 }]],
       lms: [['get_courses', {}], ['get_upcoming_deadlines', { days: 30 }], ['get_assignments', { days: 30 }]],
       notices: [['list_boards', {}], ['get_notices', { days: 14 }]],
+      content: [['get_content_stats', { days: 30 }], ['get_content_plan', { days: 7 }]],
     };
     const executor = new McpToolExecutor({ servers: [spec], mode: 'real', clientName: 'mawa-api-test' });
     const calls: Array<{ tool: string; ok: boolean; summary?: string; count?: number; error?: string }> = [];

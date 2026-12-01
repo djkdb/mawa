@@ -20,6 +20,9 @@
       "path": "mcp-servers/notices"
     },
     {
+      "path": "mcp-servers/content"
+    },
+    {
       "path": "packages/agent-core"
     },
     {

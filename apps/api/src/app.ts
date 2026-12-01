@@ -3,7 +3,7 @@ import { Hono, type Context, type Next } from 'hono';
 import { cors } from 'hono/cors';
 import { streamSSE } from 'hono/streaming';
 import { z } from 'zod';
-import { AgentModeSchema, DataPolicySchema, PROJECT, tightenPolicy, type AuditRow } from '@mawa/shared';
+import { AgentModeSchema, DataPolicySchema, McpServerIdSchema, PROJECT, tightenPolicy, type AuditRow } from '@mawa/shared';
 import { GOOGLE_SCOPES, OAuthService } from './auth/oauth.js';
 import { TokenStore } from './auth/token-store.js';
 import type { AppConfig } from './config.js';
@@ -14,6 +14,7 @@ import { JarvisStore } from './jarvis/store.js';
 import { trackerRoutes } from './jarvis/tracker-routes.js';
 import { runBrief, type BriefContributor } from './jarvis/brief.js';
 import { DEFAULT_NOTICE_KEYWORDS, noticesContributor } from './jarvis/notices.js';
+import { contentContributor, readContent } from './jarvis/content.js';
 
 export interface AppDeps {
   config: AppConfig;
@@ -43,7 +44,7 @@ export async function createDeps(config: AppConfig): Promise<AppDeps> {
   const jarvis = new JarvisStore(config.jarvis.storePath, config.encryptionKey);
   await jarvis.load();
   runs.noticeSources = () => jarvis.get().noticeSources ?? [];
-  return { config, oauth, runs, store, jarvis, briefContributors: [noticesContributor(runs, jarvis)] };
+  return { config, oauth, runs, store, jarvis, briefContributors: [noticesContributor(runs, jarvis), contentContributor(runs)] };
 }
 
 const RunBody = z.object({ prompt: z.string().trim().min(1).max(2000), mode: AgentModeSchema.optional(), policy: DataPolicySchema.partial().optional(), /** Demo mode only: whose synthetic week (student | worker). */ persona: z.enum(['student', 'worker']).optional() });
@@ -113,7 +114,7 @@ export function createApp(deps: AppDeps) {
   trackerRoutes(app, runs, deps.jarvis);
 
   /** The assistant: where briefs go, when, and the last one sent. Never returns the webhook URL. */
-  app.get('/api/jarvis', (c) => c.json({ briefTimes: config.jarvis.briefTimes, discord: Boolean(config.jarvis.discordWebhook), persistent: deps.jarvis.persistent, lastBrief: deps.jarvis.get().lastBrief ?? null }));
+  app.get('/api/jarvis', (c) => c.json({ briefTimes: config.jarvis.briefTimes, discord: Boolean(config.jarvis.discordWebhook), content: Boolean(config.jarvis.instaAutoDir), persistent: deps.jarvis.persistent, lastBrief: deps.jarvis.get().lastBrief ?? null }));
   const Boards = z.object({ sources: z.array(z.object({ name: z.string().trim().min(1).max(30), url: z.url().refine((u) => /^https?:\/\//.test(u), 'http(s) only') })).max(10), keywords: z.array(z.string().trim().min(1).max(20)).max(30).optional() });
   app.get('/api/jarvis/notices', (c) => c.json({ sources: deps.jarvis.get().noticeSources ?? [], keywords: deps.jarvis.get().noticeKeywords ?? DEFAULT_NOTICE_KEYWORDS }));
   app.put('/api/jarvis/notices', async (c) => {
@@ -121,6 +122,11 @@ export function createApp(deps: AppDeps) {
     if (!body.success) return c.json({ error: '게시판 이름과 http(s) 주소가 필요해요 (최대 10개)', issues: body.error.issues }, 400);
     await deps.jarvis.update((s) => { s.noticeSources = body.data.sources; if (body.data.keywords) s.noticeKeywords = body.data.keywords; });
     return c.json({ ok: true });
+  });
+  /** Instagram: recent posts' numbers and the posting plan, read from insta_auto's files on this PC. */
+  app.get('/api/jarvis/content', async (c) => {
+    const v = await readContent(runs, 30, 7);
+    return c.json(v ? { configured: true, ...v } : { configured: false, posts: [], plan: [], ageDays: null, summary: '' });
   });
   const BriefBody = z.object({ kind: z.enum(['morning', 'evening', 'weekly']).default('morning'), send: z.boolean().default(true) });
   app.post('/api/jarvis/brief', async (c) => {
@@ -131,7 +137,7 @@ export function createApp(deps: AppDeps) {
 
   /** One source, real mode, a few read calls: what does it return right now? */
   app.post('/api/integrations/:id/test', async (c) => {
-    const id = z.enum(['github', 'gmail', 'calendar', 'lms']).safeParse(c.req.param('id'));
+    const id = McpServerIdSchema.safeParse(c.req.param('id'));
     if (!id.success) return c.json({ error: 'Unknown source' }, 404);
     return c.json(await runs.testSource(id.data));
   });

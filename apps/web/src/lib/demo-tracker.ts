@@ -1,4 +1,5 @@
-import { DEMO_NOW, briefToText, composeBrief, detectSuggestions, stagesOf, type TrackerItem, type TrackerItemInput, type WeeklyWorkReport } from '@mawa/shared';
+import sample from '@mawa/shared/demo/content-sample.json';
+import { DEMO_NOW, briefToText, composeBrief, contentBriefLines, type ContentPost, type ContentSlot, detectSuggestions, stagesOf, type TrackerItem, type TrackerItemInput, type WeeklyWorkReport } from '@mawa/shared';
 import demoRuns from '@mawa/shared/demo/demo-runs.json';
 import { persona } from './persona.js';
 import type { JarvisApi, TrackerApi, TrackerState } from './types.js';
@@ -91,10 +92,34 @@ export const demoJarvis: JarvisApi = {
   async status() { return { briefTimes: ['08:00', '22:00'], discord: false, persistent: false, lastBrief: null }; },
   async notices() { return { sources: [{ name: '학사 (샘플)', url: 'https://example.invalid/demo-board' }, { name: '장학 (샘플)', url: 'https://example.invalid/demo-board' }, { name: '소프트웨어학부 (샘플)', url: 'https://example.invalid/demo-board' }], keywords: ['장학', '수강', '신청', '마감', '모집', '인턴', '공모전'] }; },
   async saveNotices() { throw new Error('데모에서는 게시판을 바꿀 수 없어요'); },
+  async content() { const c = demoContent(); return { configured: true, ...c, summary: '' }; },
   async brief(kind) {
     const s = read();
     const rec = RUNS.find((r) => r.id === persona().defaultRun) ?? RUNS[0];
-    const text = briefToText(composeBrief({ kind, now: new Date(DEMO_NOW), mode: 'demo', items: s.items, suggestions: s.suggestions, report: rec?.report ?? null }));
+    const text = briefToText(composeBrief({ kind, now: new Date(DEMO_NOW), mode: 'demo', items: s.items, suggestions: s.suggestions, report: rec?.report ?? null, content: demoContentLines(kind) }));
     return { text, sent: { discord: 'demo' }, runId: null };
   },
 };
+
+/** The labelled sample posts and plan (the same file the content MCP server serves in demo), placed around the demo clock. */
+function rebase(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(rebase);
+  if (v && typeof v === 'object') {
+    const o = v as Record<string, unknown>;
+    if (typeof o['$daysAgo'] === 'number') {
+      const at = new Date(Date.parse(DEMO_NOW) - o['$daysAgo'] * 86_400_000 + 9 * 3_600_000);
+      const [hh, mm] = String(o['$time'] ?? '00:00').split(':').map(Number);
+      return new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate(), (hh ?? 0) - 9, mm ?? 0)).toISOString();
+    }
+    return Object.fromEntries(Object.entries(o).map(([k, x]) => [k, rebase(x)]));
+  }
+  return v;
+}
+function demoContent(): { posts: ContentPost[]; plan: ContentSlot[]; ageDays: number } {
+  const c = rebase(sample) as { stats: { posts: ContentPost[] }; plan: ContentSlot[] };
+  return { posts: c.stats.posts, plan: c.plan, ageDays: 1 };
+}
+function demoContentLines(kind: 'morning' | 'evening' | 'weekly'): string[] {
+  const c = demoContent();
+  return contentBriefLines(kind, new Date(DEMO_NOW), c.posts, c.plan, c.ageDays);
+}

@@ -136,6 +136,14 @@ function normalize(call: ToolCall, row: unknown): ContextItem | null {
       title = str('title') ?? '';
       summary = `Notice [${str('board') ?? ''}] "${title}" posted ${str('date')}${str('due') ? `, deadline ${str('due')}` : ''}`;
       break;
+    case 'media':
+      title = str('title') ?? '';
+      summary = `Instagram ${str('fmt') ?? 'post'} "${title}" posted ${str('date')}: reach ${r['reach'] ?? '?'}, saves ${r['saved'] ?? '?'} (save rate ${r['saveRate'] ?? '?'}%), shares ${r['shares'] ?? '?'}, comments ${r['comments'] ?? '?'}`;
+      break;
+    case 'slot':
+      title = str('title') || `${str('fmt') ?? ''} (no topic yet)`;
+      summary = `Planned Instagram ${str('fmt') ?? 'post'} on ${str('date')}: ${title}; to do: ${str('kind')}${r['done'] ? ' (done)' : ''}`;
+      break;
     case 'event':
       title = str('title') ?? '';
       summary = `Event "${title}" ${str('start')} → ${str('end')}${str('location') ? ` @ ${str('location')}` : ''}${str('description') ? `: ${str('description')}` : ''}`;

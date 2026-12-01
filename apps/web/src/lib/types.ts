@@ -1,4 +1,4 @@
-import type { AgentEvent, AgentMode, AuditRow, Chained, ChainCheck, DataPolicy, McpServerId, TrackerItem, TrackerItemInput, TrackerSuggestion, WeeklyWorkReport } from '@mawa/shared';
+import type { AgentEvent, AgentMode, AuditRow, Chained, ChainCheck, DataPolicy, McpServerId, TrackerItem, TrackerItemInput, TrackerSuggestion, WeeklyWorkReport, ContentPost, ContentSlot } from '@mawa/shared';
 
 export type IntegrationStatus = 'not_configured' | 'disconnected' | 'connected';
 
@@ -90,13 +90,16 @@ export interface TrackerApi {
   dismiss(id: string): Promise<void>;
 }
 
-export interface JarvisStatus { briefTimes: string[]; discord: boolean; persistent: boolean; lastBrief: { at: string; kind: string; text: string; discord: string } | null }
+export interface JarvisStatus { briefTimes: string[]; discord: boolean; /** INSTA_AUTO_DIR is set (real) — the demo always has the sample. */ content?: boolean; persistent: boolean; lastBrief: { at: string; kind: string; text: string; discord: string } | null }
 /** Briefs: status and "send now". Demo: composed in the browser from the recorded run, never sent. */
+export interface ContentView { configured: boolean; posts: ContentPost[]; plan: ContentSlot[]; ageDays: number | null; summary: string }
 export interface NoticeBoards { sources: Array<{ name: string; url: string }>; keywords: string[] }
 export interface JarvisApi {
   status(): Promise<JarvisStatus>;
   notices(): Promise<NoticeBoards>;
   saveNotices(b: NoticeBoards): Promise<void>;
+  /** Instagram posts' numbers and the posting plan (insta_auto's files). */
+  content(): Promise<ContentView>;
   brief(kind: 'morning' | 'evening' | 'weekly', send: boolean): Promise<{ text: string; sent: { discord: string }; runId: string | null }>;
 }
 

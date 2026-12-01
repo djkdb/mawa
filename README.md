@@ -72,6 +72,7 @@ Built for my own week as a CBNU software student (classes, a capstone team, inte
 | Catching slips | A mail that says Oct 14 while the calendar says Oct 15; an injection-like "bot" mail flagged and kept out of the report |
 | Sharing | A short 한 일 / 할 일 / 막힌 것 update for Slack/Discord, or the full report as Markdown |
 | Control and proof | A **data access policy**: allowed MCP tools (hidden from the model *and* refused at the call boundary if it names one anyway), phrases whose items never reach the LLM or the report, masking of email addresses and personal identifiers (phone, 학번, 주민등록번호, account and Luhn-valid card numbers, counted per kind), and optional pseudonyms for people's names (the model sees 사람A, the report shows the real name). The API server owns the base policy (`POLICY_PATH`); a request can only tighten it. A **security summary** and an **audit log** page with a **SHA-256 hash chain** written by the server as runs finish (`AUDIT_LOG_PATH`, served at `/api/audit`; the demo ships its chain) (verify in the browser, see an edited line fail, verify a downloaded file or `npm run audit:verify`), a data-use panel per run, the same question recorded under **three policies** (none / default / strict) side by side, and source validation that drops citations of data that was never fetched |
+| **Personal assistant (자비스)** | Briefs to **Discord** at 08:00 and 22:00 KST (Sunday night: weekly review): what to do first, D-days, what got done, new school notices, Instagram numbers. A **커리어·활동 tracker** for internship applications and 공모전·대외활동 (stages, dates, D-day) that proposes items it finds in mail, calendar and notices; nothing enters it until I accept. **School notice boards** (any public board or RSS, keyword-filtered). **Instagram content**: the posting plan and last posts' reach / saves / save rate, read from my own [insta_auto](https://github.com/djkdb/insta_auto) folder (its Metricool snapshot), never posted from here |
 | Any MCP client | The **policy gateway** (`mcp-servers/gateway`): one MCP server in front of the four, applying the same policy, masking and hash-chained audit (with the client's name) to Claude Code, Claude Desktop or this agent. [Recorded run of Claude Code through it](docs/examples/gateway-claude-code.md) |
 
 It only reads; there are no write tools. The public demo replays recorded runs over a fictional week shaped after mine (synthetic data, a fictional company "A사"); with the API server, OAuth and an LLM key it runs on your own accounts.
@@ -183,6 +184,10 @@ See [`.env.example`](.env.example). Nothing is hard-coded; `.env` is git-ignored
 | `RUN_STORE_PATH` | with `SESSION_ENCRYPTION_KEY`, finished runs are kept encrypted here (last 30) so reports can be compared week to week |
 | `AUDIT_LOG_PATH`, `AUDIT_SIGNING_KEY_PATH` | hash-chained audit log (JSONL) and its Ed25519 signing key, created on first start (default `.tokens/`) |
 | `POLICY_PATH` | server-owned data policy (JSON); a request can only make it stricter |
+| `DISCORD_WEBHOOK_URL` | where briefs go (a secret; Discord or `http://localhost` only) |
+| `JARVIS_BRIEF_TIMES` | brief times in KST, default `08:00,22:00` (first = morning, last on Sunday = weekly); `off` to disable |
+| `JARVIS_STORE_PATH` | tracker, notice boards and brief state, encrypted with `SESSION_ENCRYPTION_KEY` (default `.tokens/jarvis.enc.json`) |
+| `INSTA_AUTO_DIR` | the insta_auto folder; its Metricool snapshot and weekly plan are read, never written |
 
 A `KEY=` line left empty counts as not set (defaults apply); `GITHUB_OAUTH_SCOPES=` is the one exception. `npm run doctor` checks the keys without printing values.
 
@@ -222,6 +227,8 @@ npm run typecheck  # tsc -b + Vite apps
 | `mcp-servers/gmail` | `search_emails`, `get_email`, `search_project_emails` | Gmail API, `gmail.readonly` |
 | `mcp-servers/calendar` | `get_events`, `get_upcoming_events`, `search_events` | Calendar API, `calendar.readonly` |
 | `mcp-servers/lms` | eCampus assignments, quizzes, deadlines | CBNU Moodle web-service token from the user's own login (password not stored) |
+| `mcp-servers/notices` | `get_notices`, `list_boards` | public notice boards / RSS the user adds (EUC-KR aware, deadline read from the title); blocked pages are reported, not hidden |
+| `mcp-servers/content` | `get_content_stats`, `get_content_plan` | insta_auto's local files: newest Metricool snapshot in `data/insights/`, plan in `data/weekcal.json` (`INSTA_AUTO_DIR`) |
 | `mcp-servers/gateway` | the tools of the servers behind it, filtered by policy | see **Policy Gateway** |
 
 Each server has integration tests that spawn the built binary and drive it with the official MCP client.
@@ -317,7 +324,7 @@ Both apps depend only on `@mawa/shared` (built first). They are single-page apps
 
 ## Future Improvements
 
-More MCP servers (Slack, Notion, Jira) behind the same gateway; scheduled weekly runs; write tools gated behind explicit human approval; a model-based PII detector next to the regex one; anchoring the audit chain head outside the server (a transparency log); a larger eval set across more weeks. Already done and no longer on this list: recorded real-model runs, the eval set, per-user tokens and signed audit logs (gateway). See `docs/ARCHITECTURE.md` §8 and `docs/ENTERPRISE.md`.
+More MCP servers (Slack, Notion, Jira) behind the same gateway; write tools gated behind explicit human approval; a model-based PII detector next to the regex one; anchoring the audit chain head outside the server (a transparency log); a larger eval set across more weeks. Already done and no longer on this list: scheduled briefs (Discord), recorded real-model runs, the eval set, per-user tokens and signed audit logs (gateway). See `docs/ARCHITECTURE.md` §8 and `docs/ENTERPRISE.md`.
 
 ---
 

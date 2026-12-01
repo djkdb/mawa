@@ -43,6 +43,9 @@ describe('api', () => {
     const app = await makeApp();
     expect(await (await app.request('/api/integrations/lms/test', { method: 'POST' })).json()).toMatchObject({ id: 'lms', ok: false, reason: 'eCampus not connected', calls: [] });
     expect((await app.request('/api/integrations/slack/test', { method: 'POST' })).status).toBe(404);
+    // Every source the app knows can be tested (the notices board test once hit a 404 here).
+    expect(await (await app.request('/api/integrations/notices/test', { method: 'POST' })).json()).toMatchObject({ id: 'notices', ok: false, reason: 'No notice boards added' });
+    expect(await (await app.request('/api/integrations/content/test', { method: 'POST' })).json()).toMatchObject({ id: 'content', ok: false, reason: 'INSTA_AUTO_DIR not set' });
   });
 
   it('refuses real mode when nothing is connected', async () => {
@@ -146,7 +149,7 @@ describe('real mode integrity', () => {
     const status = await (await app.request('/api/status')).json();
     expect(status.integrations.github.status).toBe('connected');
     expect(status.realMode.servers).toEqual(['github']);
-    expect(status.realMode.skipped.map((s: { id: string }) => s.id)).toEqual(['gmail', 'calendar', 'lms', 'notices']);
+    expect(status.realMode.skipped.map((s: { id: string }) => s.id)).toEqual(['gmail', 'calendar', 'lms', 'notices', 'content']);
     expect(JSON.stringify(status)).not.toContain('invalid-token-for-test');
 
     const start = await app.request('/api/agent/run', { method: 'POST', body: JSON.stringify({ prompt: 'x', mode: 'real' }), headers: { 'content-type': 'application/json' } });
@@ -282,5 +285,23 @@ describe('tracker', () => {
     const res = await app.request('/api/tracker/items', { method: 'POST', body: JSON.stringify({ kind: 'activity', title: '공공데이터 활용 공모전', category: '공모전', stage: '지원 준비', dates: [{ label: '마감', at: '2026-12-10T23:59:00+09:00' }] }), headers: { 'content-type': 'application/json' } });
     expect(res.status).toBe(201);
     expect(((await (await app.request('/api/tracker')).json()) as { items: unknown[] }).items).toHaveLength(1);
+  });
+});
+
+describe('content (insta_auto)', () => {
+  it('demo: serves the labelled sample plan and posts, and the weekly brief gets a 콘텐츠 성과 section', async () => {
+    const app = await makeApp();
+    const v = (await (await app.request('/api/jarvis/content')).json()) as { configured: boolean; posts: Array<{ title: string }>; plan: unknown[] };
+    expect(v.configured).toBe(true);
+    expect(v.posts.length).toBeGreaterThan(0);
+    expect(v.posts.every((p) => p.title.includes('(샘플)'))).toBe(true);
+    const b = (await (await app.request('/api/jarvis/brief', { method: 'POST', body: JSON.stringify({ kind: 'weekly', send: false }), headers: { 'content-type': 'application/json' } })).json()) as { text: string };
+    expect(b.text).toMatch(/■ 콘텐츠 성과\n• 이번 주 \d+개 · 도달 합계/);
+  }, 60_000);
+
+  it('real: off until INSTA_AUTO_DIR is set, and says so', async () => {
+    const app = await makeApp({ AGENT_MODE: 'real' });
+    expect(await (await app.request('/api/jarvis/content')).json()).toMatchObject({ configured: false, posts: [], plan: [] });
+    expect(((await (await app.request('/api/jarvis')).json()) as { content: boolean }).content).toBe(false);
   });
 });
