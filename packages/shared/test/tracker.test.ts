@@ -59,3 +59,28 @@ describe('upcomingDates', () => {
     expect(upcomingDates(items, now).map((u) => [u.item.id, u.days])).toEqual([['c', 0], ['a', 2]]);
   });
 });
+
+describe('협업·광고 (collab)', () => {
+  const now = new Date('2026-12-01T03:00:00Z');
+  const mail = (id: string, subject: string, snippet = '', from = '"리노이즈 마케팅" <mkt@renoise.example>') => ({ sourceId: `gmail:msg:${id}`, subject, from, date: `2026-11-${20 + Number(id)}T01:00:00Z`, snippet });
+  it('a brand offer becomes a collab suggestion; an ad mailed to me ("(광고)") does not; dates get 업로드 / 정산 labels', async () => {
+    const { detectSuggestions } = await import('../src/tracker.js');
+    const s = detectSuggestions({ now, items: [], handled: new Set(), emails: [
+      mail('1', '[리노이즈] 릴스 광고 제안드립니다', '원고료 협의 가능 · 12월 5일 업로드 희망'),
+      mail('2', '(광고) 블랙프라이데이 최대 79% 할인', '지금 구매하세요', '"쇼핑몰" <ad@shop.example>'),
+      mail('3', '코드잇 스프린트 서포터즈 콘텐츠 협업 제안', '가이드 첨부드립니다. 필수 해시태그 확인 부탁드려요', '"코드잇" <team@codeit.example>'),
+    ] });
+    expect(s.map((x) => [x.kind, x.title, x.stage])).toEqual([['collab', '코드잇', '가이드 확인'], ['collab', '리노이즈', '제안']]);
+    expect(s.find((x) => x.title === '리노이즈')!.dates).toEqual([{ label: '업로드', at: '2026-12-05T23:59:00+09:00' }]);
+    expect(s[0]!.why).toBe('협업·광고 메일 (가이드 확인)');
+  });
+  it('a payment request on an open collab moves it to 정산 대기; the brief nudges after three weeks', async () => {
+    const { detectSuggestions } = await import('../src/tracker.js');
+    const { composeBrief } = await import('../src/brief.js');
+    const item = { id: 'trk_1', kind: 'collab' as const, title: '리노이즈', stage: '업로드 완료', dates: [], origin: 'gmail' as const, sources: [], createdAt: '2026-11-01T00:00:00Z', updatedAt: '2026-11-01T00:00:00Z' };
+    const s = detectSuggestions({ now, items: [item], handled: new Set(), emails: [mail('4', '[리노이즈] 광고 정산 안내', '세금계산서 발행을 위해 신분증 사본과 계좌 부탁드립니다. 12월 15일 입금 예정')] });
+    expect(s[0]).toMatchObject({ kind: 'collab', stage: '정산 대기', updates: 'trk_1' });
+    const b = composeBrief({ kind: 'evening', now, mode: 'real', items: [{ ...item, stage: '정산 대기' }], suggestions: [] });
+    expect(b.sections.find((x) => x.name === '정산 확인')?.lines).toEqual(['리노이즈 — 정산 대기 30일째, 입금 확인하고 단계 옮기기']);
+  });
+});

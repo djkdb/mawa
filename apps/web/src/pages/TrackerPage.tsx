@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Briefcase, CalendarClock, Check, ExternalLink, Mail, Plus, Search, Trash2, Trophy, X } from 'lucide-react';
+import { Briefcase, CalendarClock, Handshake, Check, ExternalLink, Mail, Plus, Search, Trash2, Trophy, X } from 'lucide-react';
 import { ACTIVITY_CATEGORIES, CLOSED_STAGES, DEMO_NOW, dday, stagesOf, upcomingDates, type TrackerItem, type TrackerKind, type TrackerSuggestion } from '@mawa/shared';
 import { IS_DEMO_BUILD, getClient } from '../lib/client.js';
 import { friendlyError } from '../lib/friendly-error.js';
@@ -12,7 +12,7 @@ import { StudyCard } from '../components/StudyCard.js';
  * mail and calendar waits as a suggestion until the user adds it; stages move by hand or by a
  * confirmed suggestion; dates feed the D-day list (and the morning brief).
  */
-const KIND_LABEL: Record<TrackerKind, string> = { job: '인턴·취업', activity: '공모전·대외활동' };
+const KIND_LABEL: Record<TrackerKind, string> = { job: '인턴·취업', activity: '공모전·대외활동', collab: '협업·광고' };
 const fmt = (iso: string) => new Date(iso).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'short', day: 'numeric', weekday: 'short', ...(iso.includes('T23:59') || iso.includes('T09:00') ? {} : { hour: '2-digit', minute: '2-digit' }) });
 const today = () => (IS_DEMO_BUILD ? new Date(DEMO_NOW) : new Date());
 
@@ -73,9 +73,9 @@ export function TrackerPage() {
       )}
 
       <div role="tablist" aria-label="종류" className="hairline flex w-fit rounded-lg p-0.5 text-sm">
-        {(['job', 'activity'] as const).map((k) => (
+        {(['job', 'activity', 'collab'] as const).map((k) => (
           <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => { setKind(k); setAdding(false); }} className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium ${kind === k ? 'bg-surface-2 text-text' : 'text-text-2 hover:text-text'}`}>
-            {k === 'job' ? <Briefcase className="h-4 w-4" aria-hidden /> : <Trophy className="h-4 w-4" aria-hidden />}{KIND_LABEL[k]} <span className="tnum text-text-3">{state.items.filter((i) => i.kind === k && !CLOSED_STAGES.has(i.stage)).length}</span>
+            {k === 'job' ? <Briefcase className="h-4 w-4" aria-hidden /> : k === 'collab' ? <Handshake className="h-4 w-4" aria-hidden /> : <Trophy className="h-4 w-4" aria-hidden />}{KIND_LABEL[k]} <span className="tnum text-text-3">{state.items.filter((i) => i.kind === k && !CLOSED_STAGES.has(i.stage)).length}</span>
           </button>
         ))}
       </div>
@@ -161,7 +161,7 @@ function AddForm({ kind, onSave, onCancel }: { kind: TrackerKind; onSave: (input
   const [role, setRole] = useState('');
   const [category, setCategory] = useState<(typeof ACTIVITY_CATEGORIES)[number]>('공모전');
   const [stage, setStage] = useState(stagesOf(kind)[1] ?? '관심');
-  const [dateLabel, setDateLabel] = useState(kind === 'job' ? '지원 마감' : '모집 마감');
+  const [dateLabel, setDateLabel] = useState(kind === 'job' ? '지원 마감' : kind === 'collab' ? '업로드' : '모집 마감');
   const [date, setDate] = useState('');
   const [url, setUrl] = useState('');
   const field = 'hairline mt-1 w-full rounded-md bg-bg px-2.5 py-2 text-sm text-text';
@@ -169,11 +169,11 @@ function AddForm({ kind, onSave, onCancel }: { kind: TrackerKind; onSave: (input
     <form className="surface grid gap-3 p-4 sm:grid-cols-3" aria-label="직접 추가" onSubmit={(e) => {
       e.preventDefault();
       if (!title.trim()) return;
-      onSave({ kind, title: title.trim(), stage, dates: date ? [{ label: dateLabel.trim() || '마감', at: `${date}T23:59:00+09:00` }] : [], ...(kind === 'job' && role.trim() ? { role: role.trim() } : {}), ...(kind === 'activity' ? { category } : {}), ...(url.trim() ? { url: url.trim() } : {}) });
+      onSave({ kind, title: title.trim(), stage, dates: date ? [{ label: dateLabel.trim() || '마감', at: `${date}T23:59:00+09:00` }] : [], ...((kind === 'job' || kind === 'collab') && role.trim() ? { role: role.trim() } : {}), ...(kind === 'activity' ? { category } : {}), ...(url.trim() ? { url: url.trim() } : {}) });
     }}>
-      <label className="text-sm text-text-2 sm:col-span-1">{kind === 'job' ? '회사' : '공모전·활동 이름'}<input required value={title} onChange={(e) => setTitle(e.target.value)} className={field} placeholder={kind === 'job' ? '예: QueryPie' : '예: 공공데이터 활용 공모전'} /></label>
-      {kind === 'job'
-        ? <label className="text-sm text-text-2">직무<input value={role} onChange={(e) => setRole(e.target.value)} className={field} placeholder="예: AX Engineer 인턴" /></label>
+      <label className="text-sm text-text-2 sm:col-span-1">{kind === 'job' ? '회사' : kind === 'collab' ? '브랜드·업체' : '공모전·활동 이름'}<input required value={title} onChange={(e) => setTitle(e.target.value)} className={field} placeholder={kind === 'job' ? '예: QueryPie' : kind === 'collab' ? '예: 리노이즈' : '예: 공공데이터 활용 공모전'} /></label>
+      {kind === 'job' || kind === 'collab'
+        ? <label className="text-sm text-text-2">{kind === 'job' ? '직무' : '내용'}<input value={role} onChange={(e) => setRole(e.target.value)} className={field} placeholder={kind === 'job' ? '예: AX Engineer 인턴' : '예: 릴스 1편 · 블프 프로모션'} /></label>
         : <label className="text-sm text-text-2">분류<select value={category} onChange={(e) => setCategory(e.target.value as typeof category)} className={field}>{ACTIVITY_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>}
       <label className="text-sm text-text-2">단계<select value={stage} onChange={(e) => setStage(e.target.value)} className={field}>{stagesOf(kind).map((s) => <option key={s}>{s}</option>)}</select></label>
       <label className="text-sm text-text-2">날짜 이름<input value={dateLabel} onChange={(e) => setDateLabel(e.target.value)} className={field} /></label>

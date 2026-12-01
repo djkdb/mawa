@@ -6,16 +6,18 @@ import { z } from 'zod';
  * yet. Nothing found automatically becomes an item without the user's say-so.
  */
 
-export const TrackerKindSchema = z.enum(['job', 'activity']);
+/** job = 인턴·취업, activity = 공모전·대외활동, collab = 협업·광고 (sponsored content: brand, deliverable, payment). */
+export const TrackerKindSchema = z.enum(['job', 'activity', 'collab']);
 export type TrackerKind = z.infer<typeof TrackerKindSchema>;
 
 export const JOB_STAGES = ['관심', '지원 준비', '지원 완료', '서류 합격', '코딩테스트', '면접', '최종 합격', '불합격', '포기'] as const;
 export const ACTIVITY_STAGES = ['관심', '지원 준비', '지원 완료', '선발', '진행 중', '결과물 제출', '수상·수료', '탈락', '포기'] as const;
+export const COLLAB_STAGES = ['제안', '협의', '가이드 확인', '제작', '업로드 완료', '정산 대기', '정산 완료', '거절'] as const;
 export const ACTIVITY_CATEGORIES = ['공모전', '대외활동', '해커톤', '서포터즈', '교육·캠프', '기타'] as const;
 /** Stages after which an item is closed (no reminders). */
-export const CLOSED_STAGES = new Set<string>(['최종 합격', '불합격', '포기', '수상·수료', '탈락']);
+export const CLOSED_STAGES = new Set<string>(['최종 합격', '불합격', '포기', '수상·수료', '탈락', '정산 완료', '거절']);
 
-export const stagesOf = (kind: TrackerKind): readonly string[] => (kind === 'job' ? JOB_STAGES : ACTIVITY_STAGES);
+export const stagesOf = (kind: TrackerKind): readonly string[] => (kind === 'job' ? JOB_STAGES : kind === 'collab' ? COLLAB_STAGES : ACTIVITY_STAGES);
 
 export const TrackerDateSchema = z.object({
   /** What the date is: 지원 마감, 코딩테스트, 면접, 결과 발표, 제출 마감, 활동 시작 … */
@@ -87,8 +89,8 @@ export function extractDates(text: string, now: Date): TrackerDate[] {
     const minute = m[6] !== undefined ? Number(m[6]) : m[7] !== undefined ? Number(m[7]) : 0;
     if (hour !== null && m[4] === '오후' && hour < 12) hour += 12;
     const start = m.index ?? 0;
-    const label = labelFor(text.slice(Math.max(0, start - 18), start), text.slice(start + m[0].length, start + m[0].length + 6));
-    if (hour === null) hour = /마감|까지|제출/.test(label) ? 23 : 9;
+    const label = labelFor(text.slice(Math.max(0, start - 18), start), text.slice(start + m[0].length, start + m[0].length + 8));
+    if (hour === null) hour = /마감|까지|제출|업로드/.test(label) ? 23 : 9;
     const at = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T${String(hour).padStart(2, '0')}:${String(hour === 23 && m[5] === undefined ? 59 : minute).padStart(2, '0')}:00+09:00`;
     const key = `${label}|${at}`;
     if (!seen.has(key)) { seen.add(key); out.push({ label, at }); }
@@ -100,7 +102,9 @@ const LABELS: Array<[RegExp, string]> = [
   [/코딩\s*테스트|코테|온라인\s*테스트|과제\s*전형/g, '코딩테스트'],
   [/면접|인터뷰/g, '면접'],
   [/발표|결과/g, '결과 발표'],
-  [/제출|업로드/g, '제출 마감'],
+  [/업로드|게시일|게재|포스팅/g, '업로드'],
+  [/정산|입금|지급/g, '정산'],
+  [/제출/g, '제출 마감'],
   [/마감|접수/g, '마감'],
   [/발대식|오리엔테이션|OT|시작|개강/g, '시작'],
 ];
@@ -110,6 +114,8 @@ function labelFor(before: string, after: string): string {
   for (const [re, label] of LABELS) for (const m of before.matchAll(re)) if (!best || (m.index ?? 0) > best.at) best = { at: m.index ?? 0, label };
   if (best) return best.label;
   if (/까지|마감/.test(after)) return '마감';
+  // "12월 5일 업로드 희망": the word right after the date names it when nothing before does.
+  for (const [re, label] of LABELS) { re.lastIndex = 0; if (re.test(after)) return label; }
   return '일정';
 }
 
@@ -126,6 +132,19 @@ const ACT_WORDS: Array<[RegExp, (typeof ACTIVITY_CATEGORIES)[number]]> = [
   [/대외활동|동아리|봉사단/, '대외활동'],
 ];
 const NOISE = /광고|\(광고\)|뉴스레터|newsletter|unsubscribe|수신\s*거부|프로모션|할인/i;
+/** A brand asking to work together (not an ad mailed to me: those start with the legal "(광고)" mark). */
+const COLLAB_WORDS = /협찬|광고\s*(제안|문의|협업|집행|의뢰|캠페인)|유료\s*광고|브랜디드|콘텐츠\s*(제작\s*)?(의뢰|제안|협업)|협업\s*(제안|문의|요청)|원고료|체험단|파트너십|인플루언서|PPL|sponsor|collab(oration)?|paid\s*partnership/i;
+const isCollabMail = (subject: string, snippet: string) => !/^\s*[([]\s*광고\s*[)\]]/.test(subject) && (COLLAB_WORDS.test(subject) || /원고료|협찬|광고\s*제안/.test(snippet));
+function collabStage(text: string): string {
+  if (/입금\s*(완료|되었|드렸)|지급\s*완료|정산\s*완료|송금\s*완료/.test(text)) return '정산 완료';
+  if (/아쉽게도|진행이\s*어렵|보류|취소|다음\s*기회/.test(text)) return '거절';
+  if (/정산|세금계산서|원천징수|입금\s*(예정|안내|일)|지급\s*(예정|안내)|계좌|신분증\s*사본/.test(text)) return '정산 대기';
+  if (/업로드\s*(확인|완료)|게시\s*(확인|완료)|게재\s*확인|링크\s*(전달|공유)/.test(text)) return '업로드 완료';
+  if (/검수|초안|시안|촬영|편집\s*본/.test(text)) return '제작';
+  if (/가이드|브리프|brief|키\s*메시지|필수\s*(문구|해시태그|멘션)/i.test(text)) return '가이드 확인';
+  if (/단가|견적|금액|조건|일정\s*(조율|협의)|계약/.test(text)) return '협의';
+  return '제안';
+}
 
 function jobStage(text: string): string {
   if (/최종\s*(합격|선발)|입사를\s*축하|offer/i.test(text)) return '최종 합격';
@@ -186,16 +205,19 @@ export interface DetectInput {
 export function detectSuggestions({ emails, events = [], items, handled, now }: DetectInput): TrackerSuggestion[] {
   const out: TrackerSuggestion[] = [];
   const byOrg = new Map(items.filter((i) => !CLOSED_STAGES.has(i.stage)).map((i) => [`${i.kind}:${normOrg(i.title)}`, i]));
+  const collabOrgs = new Set(items.filter((i) => i.kind === 'collab' && !CLOSED_STAGES.has(i.stage)).map((i) => normOrg(i.title)));
   for (const m of emails) {
     if (handled.has(m.sourceId)) continue;
     const text = `${m.subject} ${m.snippet}`;
-    if (NOISE.test(m.subject)) continue;
-    const isActivity = ACT_PLATFORMS.test(m.from) || ACT_WORDS.some(([re]) => re.test(m.subject));
-    const isJob = !isActivity && (JOB_PLATFORMS.test(m.from) || JOB_WORDS.test(m.subject));
-    if (!isActivity && !isJob) continue;
-    const kind: TrackerKind = isActivity ? 'activity' : 'job';
+    // Mail from a brand already being worked with is part of that work, even without offer words ("광고 정산 안내").
+    const isCollab = isCollabMail(m.subject, m.snippet) || collabOrgs.has(normOrg(orgOf(m.subject, m.from)));
+    if (!isCollab && NOISE.test(m.subject)) continue;
+    const isActivity = !isCollab && (ACT_PLATFORMS.test(m.from) || ACT_WORDS.some(([re]) => re.test(m.subject)));
+    const isJob = !isCollab && !isActivity && (JOB_PLATFORMS.test(m.from) || JOB_WORDS.test(m.subject));
+    if (!isCollab && !isActivity && !isJob) continue;
+    const kind: TrackerKind = isCollab ? 'collab' : isActivity ? 'activity' : 'job';
     const title = kind === 'activity' ? activityTitle(m.subject, m.from) : orgOf(m.subject, m.from);
-    const stage = kind === 'job' ? jobStage(text) : activityStage(text);
+    const stage = kind === 'job' ? jobStage(text) : kind === 'collab' ? collabStage(text) : activityStage(text);
     const category = kind === 'activity' ? (ACT_WORDS.find(([re]) => re.test(text))?.[1] ?? '기타') : undefined;
     const existing = byOrg.get(`${kind}:${normOrg(title)}`);
     // An update that does not move the item forward (same or earlier stage) is not worth a card.
@@ -213,7 +235,7 @@ export function detectSuggestions({ emails, events = [], items, handled, now }: 
       dates: extractDates(text, now),
       ...(existing ? { updates: existing.id } : {}),
       evidence: { sourceId: m.sourceId, subject: m.subject, from: m.from, date: m.date, ...(m.url ? { url: m.url } : {}) },
-      why: existing ? `「${existing.title}」의 새 소식 (${stage})` : kind === 'job' ? `채용 관련 메일 (${stage})` : `${category} 관련 메일 (${stage})`,
+      why: existing ? `「${existing.title}」의 새 소식 (${stage})` : kind === 'job' ? `채용 관련 메일 (${stage})` : kind === 'collab' ? `협업·광고 메일 (${stage})` : `${category} 관련 메일 (${stage})`,
     });
   }
   for (const e of events) {

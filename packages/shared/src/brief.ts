@@ -42,6 +42,10 @@ export function composeBrief(i: BriefInput): Brief {
   const up = upcomingDates(i.items, i.now, horizon);
   if (up.length) sections.push({ name: `커리어·활동 일정 · ${horizon}일`, lines: up.slice(0, 8).map((u) => `${dday(u.days)} ${u.item.title} · ${u.date.label}`) });
 
+  // Sponsored work: payment still pending three weeks after the last change is worth a nudge.
+  const unpaid = i.items.filter((x) => x.kind === 'collab' && x.stage === '정산 대기' && i.now.getTime() - Date.parse(x.updatedAt) > 21 * 86_400_000);
+  if (unpaid.length && i.kind !== 'morning') sections.push({ name: '정산 확인', lines: unpaid.slice(0, 5).map((x) => `${x.title} — 정산 대기 ${Math.floor((i.now.getTime() - Date.parse(x.updatedAt)) / 86_400_000)}일째, 입금 확인하고 단계 옮기기`) });
+
   const report = i.report;
   if (report) {
     const pick = (ids: string[], n: number) => report.sections.filter((s) => ids.includes(s.id)).flatMap((s) => s.items).sort((a, b) => rank(a.priority) - rank(b.priority)).slice(0, n).map((x) => `${x.priority === 'high' ? '🔴 ' : ''}${x.text}`);

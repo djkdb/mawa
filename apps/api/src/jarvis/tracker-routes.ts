@@ -4,8 +4,8 @@ import { CLOSED_STAGES, DEMO_NOW, TrackerItemInputSchema, detectSuggestions, sta
 import type { RunManager } from '../agent/run-manager.js';
 import type { JarvisStore } from './store.js';
 
-/** Mail search for the scan: hiring and 공모전·대외활동 words, last 60 days. */
-export const TRACKER_QUERY = '인턴 OR 채용 OR 서류 OR 코딩테스트 OR 면접 OR 전형 OR 공모전 OR 대외활동 OR 서포터즈 OR 해커톤 OR 선발 OR 합격 OR 기자단';
+/** Mail search for the scan: hiring, 공모전·대외활동 and 협업·광고 words, last 60 days. */
+export const TRACKER_QUERY = '인턴 OR 채용 OR 서류 OR 코딩테스트 OR 면접 OR 전형 OR 공모전 OR 대외활동 OR 서포터즈 OR 해커톤 OR 선발 OR 합격 OR 기자단 OR 협찬 OR "광고 제안" OR "광고 문의" OR 협업 OR 원고료 OR 브랜디드 OR 체험단 OR 정산';
 
 type Mail = { sourceId: string; subject: string; from: string; date: string; snippet: string; url?: string };
 type Ev = { sourceId: string; title: string; start: string; description?: string | null };
