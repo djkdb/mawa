@@ -176,6 +176,7 @@ npm run start:real
 
 1. **Discord 웹후크** (2분): 나만 있는 서버·채널 → 채널 설정 → 연동 → 웹후크 → 새 웹후크 → **웹후크 URL 복사** → `.env`에 `DISCORD_WEBHOOK_URL=` 뒤에 붙여넣기. 비밀번호처럼 다루세요(채팅·커밋 금지).
 2. **시간 바꾸기**: `JARVIS_BRIEF_TIMES=07:30,21:00` · 끄기는 `off`.
+   - **PC 켜면 자동 시작** (권장): `npm run start:real` 로 한 번 잘 되는 걸 본 뒤 `npm run autostart -- install`. 다음 로그인부터 창 없이 켜집니다(Windows: 시작프로그램 폴더에 파일 하나, 관리자 권한 필요 없음). 노트북이 잠들었다 깨면 놓친 브리핑을 3시간 안에 보냅니다. 켜지다 실패하면(빌드·점검) Discord 로 알려 줘요. 기록 `.tokens/autostart.log` · 끄기 `npm run autostart -- remove`.
 3. **커리어·활동** 화면 → 「메일·캘린더에서 찾기」: 지원·코딩테스트·면접·공모전 메일을 찾아 **제안**으로 보여 줍니다. 「추가」를 눌러야 들어갑니다.
 4. **연결 → 학교 공지**: 학과·학사 게시판 주소(목록 페이지나 RSS)를 넣고 「테스트」. 충북대 사이트는 해외 접속을 막으므로 **한국에 있는 내 PC에서** 테스트하세요. 키워드(장학·수강·인턴…)에 맞거나 2주 안 마감인 새 공지만 브리핑에 들어갑니다.
 5. **SNS 성과 — Metricool** (1분, 무료 요금제 OK · 인스타 + Metricool 에 붙인 틱톡·유튜브·스레드): 연결 → **Metricool (인스타 성과)** → 「Metricool 로그인하고 연결」 → Metricool 에서 허용. `.env`에 넣을 키는 없습니다(앱이 Metricool 에 스스로 등록). **읽기 권한(mcp:read)만** 요청하고, 쓰기 권한이 섞여 오면 저장하지 않습니다 — 예약 글을 만들 수 없어요. 「테스트」로 게시물 수와 오늘 좋은 시각이 나오면 끝.
@@ -194,7 +195,7 @@ npm run start:real
 | 실행 직후 실패 `claude CLI not available` | API가 claude를 못 찾음 → `.env`에 `CLAUDE_BIN` |
 | 실패 `OAuth session expired` | Claude Code 로그인 만료 → `claude` → `/login` |
 | 서버를 껐다 켜니 다시 연결하라고 함 | `SESSION_ENCRYPTION_KEY` 없음 → 2단계 |
-| 브리핑이 안 옴 | 서버가 꺼져 있었음(켜진 뒤 3시간 안이면 보냄) · doctor의 Discord 줄 확인 · 설정 → 자비스 브리핑의 마지막 전송 결과 |
+| 브리핑이 안 옴 | 서버가 꺼져 있었음(켜진 뒤 3시간 안이면 보냄 · `npm run autostart -- install` 권장) · doctor의 Discord 줄 확인 · 설정 → 자비스 브리핑의 마지막 전송 결과 |
 | 학교 공지 테스트가 「접속이 차단됨」 | 학교 사이트의 해외 접속 차단 → 한국의 내 PC에서 실행, 또는 RSS 주소 사용 |
 | 인스타 콘텐츠가 「아직 받은 수치가 없어요」 | 연결 화면에서 Metricool 연결, 또는 insta_auto 에서 `python3 auto.py week --sync` |
 | 백준 테스트가 「app credentials」 | `SOLVEDAC_CLIENT_ID`·`SOLVEDAC_CLIENT_SECRET` 이 없거나 틀림 → backstage.solved.ac 에서 다시 복사 |

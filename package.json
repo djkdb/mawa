@@ -37,7 +37,8 @@
     "doctor": "node scripts/doctor.mjs",
     "record:web": "node scripts/record-web-run.mjs",
     "start:real": "node scripts/start-real.mjs",
-    "brief": "node scripts/brief.mjs"
+    "brief": "node scripts/brief.mjs",
+    "autostart": "node scripts/autostart.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
