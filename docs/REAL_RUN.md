@@ -178,9 +178,11 @@ npm run start:real
 2. **시간 바꾸기**: `JARVIS_BRIEF_TIMES=07:30,21:00` · 끄기는 `off`.
 3. **커리어·활동** 화면 → 「메일·캘린더에서 찾기」: 지원·코딩테스트·면접·공모전 메일을 찾아 **제안**으로 보여 줍니다. 「추가」를 눌러야 들어갑니다.
 4. **연결 → 학교 공지**: 학과·학사 게시판 주소(목록 페이지나 RSS)를 넣고 「테스트」. 충북대 사이트는 해외 접속을 막으므로 **한국에 있는 내 PC에서** 테스트하세요. 키워드(장학·수강·인턴…)에 맞거나 2주 안 마감인 새 공지만 브리핑에 들어갑니다.
-5. **인스타 성과 — Metricool** (1분, 무료 요금제 OK): 연결 → **Metricool (인스타 성과)** → 「Metricool 로그인하고 연결」 → Metricool 에서 허용. `.env`에 넣을 키는 없습니다(앱이 Metricool 에 스스로 등록). **읽기 권한(mcp:read)만** 요청하고, 쓰기 권한이 섞여 오면 저장하지 않습니다 — 예약 글을 만들 수 없어요. 「테스트」로 게시물 수와 오늘 좋은 시각이 나오면 끝.
+5. **SNS 성과 — Metricool** (1분, 무료 요금제 OK · 인스타 + Metricool 에 붙인 틱톡·유튜브·스레드): 연결 → **Metricool (인스타 성과)** → 「Metricool 로그인하고 연결」 → Metricool 에서 허용. `.env`에 넣을 키는 없습니다(앱이 Metricool 에 스스로 등록). **읽기 권한(mcp:read)만** 요청하고, 쓰기 권한이 섞여 오면 저장하지 않습니다 — 예약 글을 만들 수 없어요. 「테스트」로 게시물 수와 오늘 좋은 시각이 나오면 끝.
    - **올릴 계획 — insta_auto** (선택): `.env`에 `INSTA_AUTO_DIR=insta_auto 폴더 절대경로` 를 넣으면 주간 계획(`data/weekcal.json`)을 **읽기만** 합니다. Metricool 을 연결하지 않았으면 insta_auto 가 받아 둔 수치(`data/insights/`)를 대신 씁니다. 올리기는 지금처럼 insta_auto(업로드 폴더)가 합니다.
-6. 확인: 설정 → **자비스 브리핑** → 「미리보기」(보내지 않음) → 「지금 보내기」. 터미널에서는 `npm run brief -- morning --preview`.
+6. **백준 (solved.ac)** (3분): solved.ac API v4 는 **앱 등록**이 필요합니다(무료). [backstage.solved.ac → 애플리케이션 → 새 앱](https://backstage.solved.ac/ko/developer/apps) → 받은 client id·secret 을 `.env` 의 `SOLVEDAC_CLIENT_ID=`·`SOLVEDAC_CLIENT_SECRET=` 에 넣고(secret 은 비밀번호처럼, 채팅 금지) 서버 재시작 → 연결 → **백준** 에 백준 아이디 → 저장 → 「테스트」. 백준 로그인은 필요 없어요(공개 프로필). 밤 브리핑에 「오늘 아직 0문제 — 새벽 6시 전에…」 가 뜹니다. solved.ac 는 클라우드 서버를 막으므로(Cloudflare) **내 PC에서** 됩니다.
+7. **Notion** (1분): 연결 → **Notion (노트)** → 「Notion 로그인하고 연결」 → Notion 에서 허용할 페이지 고르기. 「메일·캘린더에서 찾기」 가 노트의 마감·면접 날짜도 제안하고, 리포트를 만들 때 AI 가 노트를 찾아볼 수 있어요. Notion 은 읽기 전용 권한이 없어서 mawa 가 **검색·읽기 두 도구만** 부릅니다.
+8. 확인: 설정 → **자비스 브리핑** → 「미리보기」(보내지 않음) → 「지금 보내기」. 터미널에서는 `npm run brief -- morning --preview`.
 
 브리핑은 내 PC를 떠나므로(Discord) 메일 주소·전화번호·학번 같은 것은 가린 뒤 보냅니다. 상태(트래커·게시판·보낸 기록)는 `SESSION_ENCRYPTION_KEY`로 암호화해 `.tokens/jarvis.enc.json`에 둡니다.
 
@@ -195,6 +197,9 @@ npm run start:real
 | 브리핑이 안 옴 | 서버가 꺼져 있었음(켜진 뒤 3시간 안이면 보냄) · doctor의 Discord 줄 확인 · 설정 → 자비스 브리핑의 마지막 전송 결과 |
 | 학교 공지 테스트가 「접속이 차단됨」 | 학교 사이트의 해외 접속 차단 → 한국의 내 PC에서 실행, 또는 RSS 주소 사용 |
 | 인스타 콘텐츠가 「아직 받은 수치가 없어요」 | 연결 화면에서 Metricool 연결, 또는 insta_auto 에서 `python3 auto.py week --sync` |
+| 백준 테스트가 「app credentials」 | `SOLVEDAC_CLIENT_ID`·`SOLVEDAC_CLIENT_SECRET` 이 없거나 틀림 → backstage.solved.ac 에서 다시 복사 |
+| 백준 테스트가 「Cloudflare」 | solved.ac 가 그 컴퓨터를 막음 → 내 PC(집·학교 인터넷)에서 실행 |
+| Notion 에 노트가 안 나옴 | Notion 연결 화면에서 그 페이지를 허용했는지 · 다시 연결해서 페이지 고르기 |
 | Metricool 「연결에 실패했습니다」 | API 서버 로그의 `[auth] metricool` 줄 확인 · 브라우저의 Metricool 로그인 계정이 인스타가 붙은 계정인지 · 다시 연결 |
 | 리포트에 저장소가 하나도 없음 | App을 설치하지 않았거나 저장소를 안 고름 → 1단계 Install App |
 

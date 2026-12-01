@@ -43,7 +43,7 @@ export type TrackerItemInput = z.infer<typeof TrackerItemInputSchema>;
 
 export const TrackerItemSchema = TrackerItemInputSchema.extend({
   id: z.string(),
-  origin: z.enum(['manual', 'gmail', 'calendar', 'notice']),
+  origin: z.enum(['manual', 'gmail', 'calendar', 'notice', 'notion']),
   /** Source ids (gmail:msg:…, calendar:event:…) that back this item. */
   sources: z.array(z.string()).default([]),
   createdAt: z.string(),

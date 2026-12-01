@@ -9,17 +9,30 @@ export const TRACKER_QUERY = '인턴 OR 채용 OR 서류 OR 코딩테스트 OR �
 
 type Mail = { sourceId: string; subject: string; from: string; date: string; snippet: string; url?: string };
 type Ev = { sourceId: string; title: string; start: string; description?: string | null };
+/** Notion search is by relevance, so one word per query; pages edited in the last 60 days. */
+export const NOTION_TRACKER_WORDS = ['마감', '지원', '면접', '코딩테스트', '공모전', '대외활동'];
 
 /** Read mail and calendar, run the rules, keep suggestions the user has not handled. */
-export async function scanTracker(runs: RunManager, store: JarvisStore, now = runs.mode === 'demo' ? new Date(DEMO_NOW) : new Date()): Promise<{ found: number; read: { gmail: number; calendar: number; notices: number }; sources: string[] }> {
-  const { emails, events, sources } = await runs.withSources(['gmail', 'calendar', 'notices'], async (call, connected) => {
+export async function scanTracker(runs: RunManager, store: JarvisStore, now = runs.mode === 'demo' ? new Date(DEMO_NOW) : new Date()): Promise<{ found: number; read: { gmail: number; calendar: number; notices: number; notion: number }; sources: string[] }> {
+  const { emails, events, sources } = await runs.withSources(['gmail', 'calendar', 'notices', 'notion'], async (call, connected) => {
     const mail = await call('gmail', 'search_emails', { query: TRACKER_QUERY, since: new Date(now.getTime() - 60 * 86_400_000).toISOString(), limit: 50 });
     const cal = await call('calendar', 'get_upcoming_events', { days: 30, limit: 50 });
     const nts = await call('notices', 'get_notices', { days: 30, limit: 50 });
     // A school notice reads like a mail from its board; the [말머리] is dropped so the title is the post's.
     const noticeRows = ((Array.isArray(nts?.data) ? nts.data : []) as Array<{ sourceId: string; board: string; title: string; date: string; url: string }>)
       .map((n) => ({ sourceId: n.sourceId, subject: n.title.replace(/^\s*\[[^\]]{1,10}\]\s*/, ''), from: `${n.board} 공지`, date: n.date, snippet: n.title, url: n.url }));
-    return { emails: [...((Array.isArray(mail?.data) ? mail.data : []) as Mail[]), ...noticeRows], events: (Array.isArray(cal?.data) ? cal.data : []) as Ev[], sources: connected };
+    // A Notion note reads like a mail to myself: its title and the matching snippet carry the dates.
+    const notionRows = new Map<string, Mail>();
+    if (connected.includes('notion')) {
+      for (const w of NOTION_TRACKER_WORDS) {
+        const r = await call('notion', 'search_notes', { query: w, limit: 8 });
+        for (const p of (Array.isArray(r?.data) ? r.data : []) as Array<{ sourceId: string; title: string; snippet: string; date: string; url: string; path: string }>) {
+          if (!p.date || now.getTime() - Date.parse(p.date) > 60 * 86_400_000) continue;
+          notionRows.set(p.sourceId, { sourceId: p.sourceId, subject: p.title, from: 'Notion', date: p.date, snippet: p.snippet, ...(p.url ? { url: p.url } : {}) });
+        }
+      }
+    }
+    return { emails: [...((Array.isArray(mail?.data) ? mail.data : []) as Mail[]), ...noticeRows, ...notionRows.values()], events: (Array.isArray(cal?.data) ? cal.data : []) as Ev[], sources: connected };
   });
   const s = store.get();
   const suggestions = detectSuggestions({ emails, events, items: s.items, handled: new Set(s.handled), now })
@@ -30,7 +43,8 @@ export async function scanTracker(runs: RunManager, store: JarvisStore, now = ru
     st.suggestions = [...keep.values()].filter((x) => !st.handled.includes(x.evidence.sourceId)).slice(-100);
     st.lastScanAt = now.toISOString();
   });
-  return { found: suggestions.length, read: { gmail: emails.filter((e) => !e.sourceId.startsWith('notices:')).length, calendar: events.length, notices: emails.filter((e) => e.sourceId.startsWith('notices:')).length }, sources };
+  const from = (p: string) => emails.filter((e) => e.sourceId.startsWith(p)).length;
+  return { found: suggestions.length, read: { gmail: from('gmail:'), calendar: events.length, notices: from('notices:'), notion: from('notion:') }, sources };
 }
 
 const Patch = TrackerItemInputSchema.partial();
@@ -89,7 +103,7 @@ export function trackerRoutes(app: Hono, runs: RunManager, store: JarvisStore) {
         result = { ...target, stage: nextStage, dates, sources: [...new Set([...target.sources, sug.evidence.sourceId])], updatedAt: new Date().toISOString() };
         s.items = s.items.map((i) => (i.id === target.id ? result! : i));
       } else {
-        result = store.newItem({ kind: sug.kind, title, stage, dates: sug.dates, ...(sug.category ? { category: sug.category } : {}), ...(sug.evidence.url ? { url: sug.evidence.url } : {}) }, sug.evidence.sourceId.startsWith('notices:') ? 'notice' : sug.evidence.from === '캘린더' ? 'calendar' : 'gmail', [sug.evidence.sourceId]);
+        result = store.newItem({ kind: sug.kind, title, stage, dates: sug.dates, ...(sug.category ? { category: sug.category } : {}), ...(sug.evidence.url ? { url: sug.evidence.url } : {}) }, sug.evidence.sourceId.startsWith('notices:') ? 'notice' : sug.evidence.sourceId.startsWith('notion:') ? 'notion' : sug.evidence.from === '캘린더' ? 'calendar' : 'gmail', [sug.evidence.sourceId]);
         s.items.push(result);
       }
       s.handled.push(sug.evidence.sourceId);

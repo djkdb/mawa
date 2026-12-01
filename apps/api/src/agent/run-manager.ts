@@ -112,10 +112,20 @@ export class RunManager {
       }
       if (mc) servers.push({ id: 'metricool', command: process.execPath, args: [SERVER_ENTRY('metricool')], env: { METRICOOL_ACCESS_TOKEN: mc.accessToken, METRICOOL_MCP_URL: this.config.metricool.mcpUrl, ...(this.config.metricool.brandId ? { METRICOOL_BRAND_ID: this.config.metricool.brandId } : {}) } });
       else skipped.push({ id: 'metricool', reason: mcReason });
+      // Notion: Notion's own MCP server; the adapter calls only search and fetch (its OAuth has no read-only scope).
+      let nt = null;
+      let ntReason = 'Notion not connected';
+      if (this.oauth.status('notion') === 'connected') {
+        try { nt = await this.oauth.freshMcpToken('notion'); } catch (err) { ntReason = `Notion token refresh failed (reconnect Notion): ${err instanceof Error ? err.message : String(err)}`; }
+      }
+      if (nt) servers.push({ id: 'notion', command: process.execPath, args: [SERVER_ENTRY('notion')], env: { NOTION_ACCESS_TOKEN: nt.accessToken, NOTION_MCP_URL: this.config.notion.mcpUrl } });
+      else skipped.push({ id: 'notion', reason: ntReason });
       // Baekjoon: a public profile on solved.ac; only the handle the user saved is sent.
+      // solved.ac v4 also needs the user's own app credentials (sent only to solved.ac).
       const handle = this.solvedacHandle();
-      if (handle) servers.push({ id: 'solvedac', command: process.execPath, args: [SERVER_ENTRY('solvedac')], env: { SOLVEDAC_HANDLE: handle } });
-      else skipped.push({ id: 'solvedac', reason: 'No Baekjoon handle saved' });
+      const sv = this.config.solvedac;
+      if (handle && sv.clientId && sv.clientSecret) servers.push({ id: 'solvedac', command: process.execPath, args: [SERVER_ENTRY('solvedac')], env: { SOLVEDAC_HANDLE: handle, SOLVEDAC_CLIENT_ID: sv.clientId, SOLVEDAC_CLIENT_SECRET: sv.clientSecret } });
+      else skipped.push({ id: 'solvedac', reason: !handle ? 'No Baekjoon handle saved' : 'SOLVEDAC_CLIENT_ID / SOLVEDAC_CLIENT_SECRET not set (register an app at backstage.solved.ac)' });
     }
     return { servers, skipped };
   }
@@ -128,7 +138,7 @@ export class RunManager {
     const { servers } = await this.availableServers(mode);
     // The demo week's agent run leaves content out (the sample report stays as recorded), but the
     // assistant's own reads (brief, content page) get the labelled sample content.
-    for (const extra of ['content', 'metricool', 'solvedac'] as const) {
+    for (const extra of ['content', 'metricool', 'solvedac', 'notion'] as const) {
       if (mode === 'demo' && ids.includes(extra)) servers.push({ id: extra, command: process.execPath, args: [SERVER_ENTRY(extra)] });
     }
     const specs = servers.filter((s) => ids.includes(s.id));
@@ -161,6 +171,7 @@ export class RunManager {
       content: [['get_content_stats', { days: 30 }], ['get_content_plan', { days: 7 }]],
       metricool: [['get_posts', { days: 7 }], ['get_best_times', { days: 1 }]],
       solvedac: [['get_solved_profile', {}], ['get_solved_streak', { days: 7 }]],
+      notion: [['search_notes', { query: '마감 지원 공모전', limit: 5 }]],
     };
     const executor = new McpToolExecutor({ servers: [spec], mode: 'real', clientName: 'mawa-api-test' });
     const calls: Array<{ tool: string; ok: boolean; summary?: string; count?: number; error?: string }> = [];

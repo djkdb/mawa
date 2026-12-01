@@ -104,7 +104,7 @@ export class HttpClient implements AgentClient {
     return (await res.json()) as AuditLog;
   }
 
-  async disconnect(provider: 'github' | 'google' | 'lms' | 'metricool'): Promise<void> {
+  async disconnect(provider: 'github' | 'google' | 'lms' | 'metricool' | 'notion'): Promise<void> {
     await api(`${this.base}/auth/${provider}/disconnect`, { method: 'POST' });
   }
 

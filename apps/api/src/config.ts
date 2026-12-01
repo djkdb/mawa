@@ -51,6 +51,11 @@ const EnvSchema = z.object({
   METRICOOL_MCP_URL: z.string().optional(),
   /** Which Metricool brand, when the account has several (default: the one with Instagram). */
   METRICOOL_BRAND_ID: z.string().optional(),
+  /** Notion's MCP server (same kind of sign-in as Metricool); a fake one in tests. */
+  NOTION_MCP_URL: z.string().optional(),
+  /** solved.ac API v4 needs the user's own registered app (backstage.solved.ac → 애플리케이션). A secret. */
+  SOLVEDAC_CLIENT_ID: z.string().optional(),
+  SOLVEDAC_CLIENT_SECRET: z.string().optional(),
   /** Hash-chained audit log (JSONL). Default: .tokens/audit.jsonl (git-ignored). */
   AUDIT_LOG_PATH: z.string().optional(),
   /** Ed25519 key that signs audit lines (PEM). Created on first start. Default: .tokens/audit-signing-key.pem. */
@@ -71,6 +76,8 @@ export interface AppConfig {
   google: { clientId?: string; clientSecret?: string };
   lms: { baseUrl: string };
   metricool: { mcpUrl: string; brandId?: string };
+  notion: { mcpUrl: string };
+  solvedac: { clientId?: string; clientSecret?: string };
   encryptionKey?: string;
   tokenStorePath: string;
   runStorePath: string;
@@ -103,6 +110,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       scopes: githubScopesFromEnv(env),
     },
     lms: { baseUrl: e.LMS_BASE_URL },
+    solvedac: { ...(e.SOLVEDAC_CLIENT_ID ? { clientId: e.SOLVEDAC_CLIENT_ID.trim() } : {}), ...(e.SOLVEDAC_CLIENT_SECRET ? { clientSecret: e.SOLVEDAC_CLIENT_SECRET.trim() } : {}) },
+    notion: { mcpUrl: mcpServerUrl(e.NOTION_MCP_URL, 'https://mcp.notion.com/mcp', 'NOTION_MCP_URL') },
     metricool: { mcpUrl: metricoolUrl(e.METRICOOL_MCP_URL), ...(e.METRICOOL_BRAND_ID ? { brandId: e.METRICOOL_BRAND_ID.trim() } : {}) },
     google: { ...(e.GOOGLE_CLIENT_ID ? { clientId: e.GOOGLE_CLIENT_ID } : {}), ...(e.GOOGLE_CLIENT_SECRET ? { clientSecret: e.GOOGLE_CLIENT_SECRET } : {}) },
     ...(e.SESSION_ENCRYPTION_KEY ? { encryptionKey: e.SESSION_ENCRYPTION_KEY } : {}),
@@ -131,12 +140,12 @@ export function discordUrl(raw: string): string {
 
 /** Tokens are sent to these hosts, so an override must be https, or plain http only on this machine. */
 /** Tokens are sent there: https only (http://localhost for tests); path kept (…/mcp). */
-function metricoolUrl(raw: string | undefined): string {
-  const fallback = 'https://ai.metricool.com/mcp';
+function mcpServerUrl(raw: string | undefined, fallback: string, name: string): string {
   if (!raw) return fallback;
-  const origin = safeBaseUrl(raw, fallback, 'METRICOOL_MCP_URL');
+  const origin = safeBaseUrl(raw, fallback, name);
   return `${origin}${new URL(raw).pathname}`;
 }
+const metricoolUrl = (raw: string | undefined) => mcpServerUrl(raw, 'https://ai.metricool.com/mcp', 'METRICOOL_MCP_URL');
 
 export function safeBaseUrl(raw: string | undefined, fallback: string, name: string): string {
   if (!raw) return fallback;

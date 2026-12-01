@@ -149,7 +149,7 @@ describe('real mode integrity', () => {
     const status = await (await app.request('/api/status')).json();
     expect(status.integrations.github.status).toBe('connected');
     expect(status.realMode.servers).toEqual(['github']);
-    expect(status.realMode.skipped.map((s: { id: string }) => s.id)).toEqual(['gmail', 'calendar', 'lms', 'notices', 'content', 'metricool', 'solvedac']);
+    expect(status.realMode.skipped.map((s: { id: string }) => s.id)).toEqual(['gmail', 'calendar', 'lms', 'notices', 'content', 'metricool', 'notion', 'solvedac']);
     expect(JSON.stringify(status)).not.toContain('invalid-token-for-test');
 
     const start = await app.request('/api/agent/run', { method: 'POST', body: JSON.stringify({ prompt: 'x', mode: 'real' }), headers: { 'content-type': 'application/json' } });
@@ -317,12 +317,18 @@ describe('백준 (solved.ac)', () => {
 
   it('real: off until a handle is saved; the handle is validated', async () => {
     const app = await makeApp({ AGENT_MODE: 'real' });
-    expect(await (await app.request('/api/jarvis/solvedac')).json()).toEqual({ handle: null, study: null });
+    expect(await (await app.request('/api/jarvis/solvedac')).json()).toEqual({ handle: null, credentials: false, study: null });
     const bad = await app.request('/api/jarvis/solvedac', { method: 'PUT', body: JSON.stringify({ handle: 'a b; rm' }), headers: { 'content-type': 'application/json' } });
     expect(bad.status).toBe(400);
     const ok = await app.request('/api/jarvis/solvedac', { method: 'PUT', body: JSON.stringify({ handle: 'zun_it' }), headers: { 'content-type': 'application/json' } });
     expect(ok.status).toBe(200);
-    const status = (await (await app.request('/api/status')).json()) as { realMode: { servers: string[] } };
-    expect(status.realMode.servers).toContain('solvedac');
+    // A handle alone is not enough for API v4: the app credentials are needed too.
+    const status = (await (await app.request('/api/status')).json()) as { realMode: { servers: string[]; skipped: Array<{ id: string; reason: string }> } };
+    expect(status.realMode.skipped.find((s) => s.id === 'solvedac')?.reason).toMatch(/SOLVEDAC_CLIENT_ID/);
+    const app2 = await makeApp({ AGENT_MODE: 'real', SOLVEDAC_CLIENT_ID: 'cid', SOLVEDAC_CLIENT_SECRET: 'not-a-real-secret' });
+    await app2.request('/api/jarvis/solvedac', { method: 'PUT', body: JSON.stringify({ handle: 'zun_it' }), headers: { 'content-type': 'application/json' } });
+    const s2 = (await (await app2.request('/api/status')).json()) as { realMode: { servers: string[] } };
+    expect(s2.realMode.servers).toContain('solvedac');
+    expect(JSON.stringify(s2)).not.toContain('not-a-real-secret');
   });
 });

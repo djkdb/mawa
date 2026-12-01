@@ -152,6 +152,10 @@ function normalize(call: ToolCall, row: unknown): ContextItem | null {
       title = `${str('day')} 백준 ${r['solved']}문제`;
       summary = `Baekjoon solves on ${str('day')} (solved.ac day, from 06:00 KST): ${r['solved']}${r['frozen'] ? ' (streak freeze used)' : ''}`;
       break;
+    case 'page':
+      title = str('title') ?? '';
+      summary = `Notion page "${title}"${str('path') ? ` in ${str('path')}` : ''}, edited ${str('date') ?? '?'}: ${(str('snippet') ?? str('text') ?? '').slice(0, 400)}`;
+      break;
     case 'besttime':
       title = `${str('day')} ${r['hour']}:00`;
       summary = `Metricool best time to post on Instagram: ${str('day')} ${r['hour']}:00 KST (rank ${r['rank']} that day, score ${r['value']})`;

@@ -92,7 +92,7 @@ export const demoJarvis: JarvisApi = {
   async status() { return { briefTimes: ['08:00', '22:00'], discord: false, persistent: false, lastBrief: null }; },
   async notices() { return { sources: [{ name: '학사 (샘플)', url: 'https://example.invalid/demo-board' }, { name: '장학 (샘플)', url: 'https://example.invalid/demo-board' }, { name: '소프트웨어학부 (샘플)', url: 'https://example.invalid/demo-board' }], keywords: ['장학', '수강', '신청', '마감', '모집', '인턴', '공모전'] }; },
   async saveNotices() { throw new Error('데모에서는 게시판을 바꿀 수 없어요'); },
-  async solvedac() { return { handle: 'sample_student', study: demoStudy() }; },
+  async solvedac() { return { handle: 'sample_student', credentials: true, study: demoStudy() }; },
   async saveSolvedac() { throw new Error('데모에서는 백준 아이디를 바꿀 수 없어요'); },
   async content() { const c = demoContent(); return { configured: true, ...c, summary: '' }; },
   async brief(kind) {

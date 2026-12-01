@@ -29,6 +29,9 @@
       "path": "mcp-servers/solvedac"
     },
     {
+      "path": "mcp-servers/notion"
+    },
+    {
       "path": "packages/agent-core"
     },
     {

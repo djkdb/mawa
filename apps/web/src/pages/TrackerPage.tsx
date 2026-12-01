@@ -32,7 +32,7 @@ export function TrackerPage() {
   };
   const scan = () => act('scan', async () => {
     const r = await tracker.scan();
-    setMsg({ tone: 'ok', text: r.sources.length ? `메일 ${r.read.gmail}통 · 일정 ${r.read.calendar}개를 읽고 새로 ${r.found}건 찾았어요.` : '연결된 Gmail·캘린더가 없어요. 연결 화면에서 Google을 연결하거나 직접 추가하세요.' });
+    setMsg({ tone: 'ok', text: r.sources.length ? `메일 ${r.read.gmail}통 · 일정 ${r.read.calendar}개${r.read.notices ? ` · 공지 ${r.read.notices}개` : ''}${r.read.notion ? ` · 노션 ${r.read.notion}쪽` : ''}을 읽고 새로 ${r.found}건 찾았어요.` : '연결된 메일·캘린더·노션이 없어요. 연결 화면에서 연결하거나 직접 추가하세요.' });
   });
 
   const items = useMemo(() => (state?.items ?? []).filter((i) => i.kind === kind), [state, kind]);

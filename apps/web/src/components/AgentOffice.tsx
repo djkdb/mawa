@@ -19,9 +19,10 @@ const H = 225;
 const CORRIDOR = 115;
 type Spot = { x: number; y: number };
 /** School notices share the eCampus desk (both are 학사). */
-type Desk = Exclude<McpServerId, 'notices' | 'content' | 'metricool' | 'solvedac'>;
+type Desk = Exclude<McpServerId, 'notices' | 'content' | 'metricool' | 'solvedac' | 'notion'>;
 /** Instagram (insta_auto files, Metricool) and Baekjoon are the user's own output, like commits, so they share the GitHub desk. */
-const deskOf = (id: McpServerId): Desk => (id === 'notices' ? 'lms' : id === 'content' || id === 'metricool' || id === 'solvedac' ? 'github' : id);
+/** Notion notes sit with mail: both are things written down to read later. */
+const deskOf = (id: McpServerId): Desk => (id === 'notion' ? 'gmail' : id === 'notices' ? 'lms' : id === 'content' || id === 'metricool' || id === 'solvedac' ? 'github' : id);
 type RoomId = Desk | 'agent' | 'ai';
 type Room = { x: number; y: number; w: number; h: number; door: number; label: string; neon: string; sign: string };
 const TOP = { y: 22, h: 78 };

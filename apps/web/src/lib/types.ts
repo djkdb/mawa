@@ -14,6 +14,7 @@ export interface Status {
     lms?: { status: IntegrationStatus; account: string | null; connectUrl: string; baseUrl: string };
     /** Older API servers don't report it. */
     metricool?: { status: IntegrationStatus; account: string | null; connectUrl: string; scopes: string[] };
+    notion?: { status: IntegrationStatus; account: string | null; connectUrl: string; readTools: string[] };
   };
   realMode: { available: boolean; servers: string[]; skipped: Array<{ id: string; reason: string }> };
   /** The server-owned base policy; a run can only be stricter. */
@@ -87,7 +88,7 @@ export interface TrackerApi {
   create(input: TrackerItemInput): Promise<TrackerItem>;
   patch(id: string, patch: Partial<TrackerItemInput>): Promise<TrackerItem>;
   remove(id: string): Promise<void>;
-  scan(): Promise<{ found: number; read: { gmail: number; calendar: number }; sources: string[] }>;
+  scan(): Promise<{ found: number; read: { gmail: number; calendar: number; notices?: number; notion?: number }; sources: string[] }>;
   accept(id: string, over?: { title?: string; stage?: string }): Promise<TrackerItem>;
   dismiss(id: string): Promise<void>;
 }
@@ -103,7 +104,7 @@ export interface JarvisApi {
   /** Instagram posts' numbers and the posting plan (insta_auto's files). */
   content(): Promise<ContentView>;
   /** Baekjoon: the saved handle and what solved.ac shows (null when no handle). */
-  solvedac(): Promise<{ handle: string | null; study: StudyView | null }>;
+  solvedac(): Promise<{ handle: string | null; /** SOLVEDAC_CLIENT_ID/SECRET set on the server (API v4 needs them). */ credentials?: boolean; study: StudyView | null }>;
   saveSolvedac(handle: string): Promise<void>;
   brief(kind: 'morning' | 'evening' | 'weekly', send: boolean): Promise<{ text: string; sent: { discord: string }; runId: string | null }>;
 }
@@ -118,7 +119,7 @@ export interface AgentClient {
   fetchRun(runId: string): Promise<RunRecord>;
   /** Recent runs, newest first (without events). */
   listRuns(): Promise<RunSummary[]>;
-  disconnect(provider: 'github' | 'google' | 'lms' | 'metricool'): Promise<void>;
+  disconnect(provider: 'github' | 'google' | 'lms' | 'metricool' | 'notion'): Promise<void>;
   /** The stored audit log (not rebuilt from events). */
   getAudit(): Promise<AuditLog>;
   /** CBNU eCampus (Moodle): exchange id/password for a token on the API server. */

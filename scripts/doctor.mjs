@@ -43,6 +43,9 @@ else if (/^[0-9a-fA-F]{64}$/.test(env.SESSION_ENCRYPTION_KEY.trim())) ok('SESSIO
 if (!has('DISCORD_WEBHOOK_URL')) warn('DISCORD_WEBHOOK_URL 없음 → 브리핑은 설정 화면 미리보기만 (선택)', 'Discord 채널 설정 → 연동 → 웹후크 → 새 웹후크 → URL 복사 → .env에 DISCORD_WEBHOOK_URL=');
 else if (/^https:\/\/(ptb\.|canary\.)?discord(app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(env.DISCORD_WEBHOOK_URL.trim())) ok(`Discord 웹훅 있음 · 브리핑 ${env.JARVIS_BRIEF_TIMES || '08:00,22:00'} (서버가 켜져 있을 때)`);
 else fail('DISCORD_WEBHOOK_URL 형식 오류 (https://discord.com/api/webhooks/숫자/토큰 이어야 함)', 'Discord에서 웹후크 URL을 다시 복사');
+if (has('SOLVEDAC_CLIENT_ID') !== has('SOLVEDAC_CLIENT_SECRET')) fail('SOLVEDAC_CLIENT_ID 와 SOLVEDAC_CLIENT_SECRET 중 하나만 있음', 'backstage.solved.ac → 애플리케이션 에서 두 값을 모두 복사');
+else if (has('SOLVEDAC_CLIENT_ID')) ok('solved.ac 앱 등록됨 · 백준 아이디는 앱의 연결 화면에서');
+else warn('SOLVEDAC_CLIENT_ID 없음 → 백준 스트릭은 꺼짐 (선택)', 'backstage.solved.ac → 애플리케이션 → 새 앱 → .env 에 SOLVEDAC_CLIENT_ID=·SOLVEDAC_CLIENT_SECRET=');
 if (!has('INSTA_AUTO_DIR')) warn('INSTA_AUTO_DIR 없음 → 인스타 콘텐츠·브리핑의 콘텐츠 성과는 꺼짐 (선택)', '.env에 INSTA_AUTO_DIR=insta_auto 폴더 경로');
 else if (!existsSync(resolve(env.INSTA_AUTO_DIR.trim(), 'auto.py'))) fail(`INSTA_AUTO_DIR 에 auto.py 가 없음 (${env.INSTA_AUTO_DIR.trim()})`, 'insta_auto 폴더(auto.py 가 있는 곳)의 절대경로를 넣으세요');
 else if (!existsSync(resolve(env.INSTA_AUTO_DIR.trim(), 'data', 'insights'))) warn('insta_auto 에 아직 받은 성과가 없음 (data/insights/)', 'insta_auto 에서 python3 auto.py week --sync');

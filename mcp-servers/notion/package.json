@@ -1,0 +1,18 @@
+{
+  "name": "@mawa/mcp-notion",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MCP server that searches and reads the user's Notion pages through Notion's official MCP server, calling only its search and fetch tools.",
+  "type": "module",
+  "bin": { "mawa-mcp-notion": "./dist/index.js" },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "files": ["dist"],
+  "scripts": { "build": "tsc -b", "start": "node dist/index.js", "start:demo": "node dist/index.js --mode=demo" },
+  "dependencies": {
+    "@mawa/shared": "*",
+    "@modelcontextprotocol/sdk": "^1.31.0",
+    "zod": "^4.0.0"
+  }
+}

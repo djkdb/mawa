@@ -2,43 +2,51 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { WebSolvedacProvider, parseGrass, parseProfile, solvedacToday, tierName } from '../src/index.js';
+import { WebSolvedacProvider, parseDays, parseProfile, solvedacToday, tierName } from '../src/index.js';
 
 describe('parse', () => {
   it('tier numbers to names (0 Unrated … 30 Ruby I, 31 Master)', () => {
     expect([0, 1, 5, 6, 12, 20, 30, 31].map(tierName)).toEqual(['Unrated', 'Bronze V', 'Bronze I', 'Silver V', 'Gold IV', 'Platinum I', 'Ruby I', 'Master']);
-    expect(parseProfile({ handle: 'zun', tier: 12, rating: 1388, solvedCount: 412, class: 3, rank: 18234, maxStreak: 41, coins: 0 })).toMatchObject({ sourceId: 'solvedac:user:zun', tierName: 'Gold IV', solvedCount: 412 });
+    expect(parseProfile({ handle: 'zun', tier: 12, rating: 1388, solvedCount: 412, class: 3, maxStreak: 41, currentStreak: 12, streakCountedToday: false })).toMatchObject({ sourceId: 'solvedac:user:zun', tierName: 'Gold IV', solvedCount: 412, currentStreak: 12, countedToday: false });
+    expect(parseProfile({ handle: 'new', tier: null }).tierName).toBe('Unrated');
     expect(() => parseProfile({})).toThrow(/handle/);
   });
-  it('the day changes at 06:00 KST', () => {
+  it('the request is bounded by the solved.ac day (06:00 KST)', () => {
     expect(solvedacToday(Date.parse('2026-12-01T20:59:00Z'))).toBe('2026-12-01'); // 05:59 KST Dec 2 → still Dec 1
     expect(solvedacToday(Date.parse('2026-12-01T21:00:00Z'))).toBe('2026-12-02'); // 06:00 KST
   });
-  it('grass: streak from the API when given, else counted (today not yet solved does not break it); frozen keeps it', () => {
-    const now = Date.parse('2026-12-01T12:00:00Z'); // 21:00 KST, solved.ac day 2026-12-01
-    const g = { grass: [{ date: '2026-11-30', value: 2 }, { date: '2026-11-29', value: 'frozen' }, { date: '2026-11-28', value: 1 }, { date: '2026-11-26', value: 5 }], topic: 'default' };
-    const s = parseGrass(g, now);
-    expect(s).toMatchObject({ today: '2026-12-01', solvedToday: 0, currentStreak: 3, longestStreak: null });
-    expect(s.days.map((d) => [d.day, d.solved, d.frozen])).toEqual([['2026-11-30', 2, false], ['2026-11-29', 0, true], ['2026-11-28', 1, false], ['2026-11-26', 5, false]]);
-    expect(parseGrass({ ...g, currentStreak: 369, longestStreak: 400 }, now)).toMatchObject({ currentStreak: 369, longestStreak: 400 });
-    expect(parseGrass({ grass: [{ date: '2026-12-01', value: 3 }, { date: '2026-11-30', value: 1 }] }, now)).toMatchObject({ solvedToday: 3, currentStreak: 2 });
-    expect(parseGrass({}, now)).toMatchObject({ currentStreak: null, solvedToday: null, days: [] });
+  it('v4 activity/days: solved.ac says whether today counted; freezes are kept; days after today ignored', () => {
+    const r = { from: '2026-11-26', to: '2026-12-01', days: [{ day: '2026-11-30', solvedCount: 2, freezeUsed: false }, { day: '2026-11-29', solvedCount: 0, freezeUsed: true }, { day: '2026-11-28', solvedCount: 1 }, { day: '2026-12-02', solvedCount: 9 }], currentStreak: 3, maxStreak: 41, countedToday: false };
+    const s = parseDays(r, '2026-12-01');
+    expect(s).toMatchObject({ today: '2026-12-01', solvedToday: 0, countedToday: false, currentStreak: 3, longestStreak: 41 });
+    expect(s.days.map((d) => [d.day, d.solved, d.frozen])).toEqual([['2026-11-30', 2, false], ['2026-11-29', 0, true], ['2026-11-28', 1, false]]);
+    expect(parseDays({ ...r, days: [{ day: '2026-12-01', solvedCount: 3 }], countedToday: true }, '2026-12-01')).toMatchObject({ solvedToday: 3 });
+    expect(parseDays({ days: [], countedToday: true }, '2026-12-01')).toMatchObject({ solvedToday: 1 });
+    expect(parseDays({}, '2026-12-01')).toMatchObject({ currentStreak: null, solvedToday: null, days: [] });
   });
 });
 
 describe('WebSolvedacProvider', () => {
   it('a Cloudflare challenge page and an unknown handle say what happened', async () => {
-    const cf = new WebSolvedacProvider('zun', (async () => new Response('<!DOCTYPE html><html><head><title>Just a moment...</title>', { status: 403 })) as typeof fetch);
+    const creds = { clientId: 'cid', clientSecret: 'secret' };
+    const cf = new WebSolvedacProvider({ handle: 'zun', ...creds, fetch: (async () => new Response('<!DOCTYPE html><html><head><title>Attention Required! | Cloudflare</title>', { status: 403 })) as typeof fetch });
     await expect(cf.profile()).rejects.toThrow(/Cloudflare/);
-    const nf = new WebSolvedacProvider('nobody_here', (async () => new Response('{"message":"not found"}', { status: 404 })) as typeof fetch);
+    const nf = new WebSolvedacProvider({ handle: 'nobody_here', ...creds, fetch: (async () => new Response('{"message":"not found"}', { status: 404 })) as typeof fetch });
     await expect(nf.profile()).rejects.toThrow(/No solved.ac user/);
-    expect(() => new WebSolvedacProvider('bad handle!')).toThrow(/SOLVEDAC_HANDLE/);
+    const no = new WebSolvedacProvider({ handle: 'zun', ...creds, fetch: (async () => new Response('{"code":"INVALID_CLIENT"}', { status: 401 })) as typeof fetch });
+    await expect(no.profile()).rejects.toThrow(/SOLVEDAC_CLIENT_ID/);
+    expect(() => new WebSolvedacProvider({ handle: 'bad handle!', ...creds })).toThrow(/SOLVEDAC_HANDLE/);
+    expect(() => new WebSolvedacProvider({ handle: 'zun', clientId: '', clientSecret: '' })).toThrow(/backstage/);
   });
-  it('sends only the handle, to solved.ac', async () => {
-    const urls: string[] = [];
-    const p = new WebSolvedacProvider('zun', (async (u: string) => { urls.push(String(u)); return new Response(JSON.stringify({ handle: 'zun', tier: 11, rating: 1200, solvedCount: 300, class: 2 })); }) as typeof fetch);
-    expect((await p.profile()).tierName).toBe('Gold V');
-    expect(urls).toEqual(['https://solved.ac/api/v3/user/show?handle=zun']);
+  it('v4 paths, the app credentials as headers, nothing else', async () => {
+    const seen: Array<[string, Record<string, string>]> = [];
+    const f = (async (u: string, init: RequestInit) => { seen.push([String(u), init.headers as Record<string, string>]); return new Response(String(u).includes('/activity/days') ? JSON.stringify({ days: [], currentStreak: 5, maxStreak: 9, countedToday: true }) : JSON.stringify({ handle: 'zun', tier: 11, rating: 1200, solvedCount: 300, class: 2, currentStreak: 5, streakCountedToday: true })); }) as typeof fetch;
+    const p = new WebSolvedacProvider({ handle: 'zun', clientId: 'cid', clientSecret: 'secret', fetch: f });
+    expect(await p.profile()).toMatchObject({ tierName: 'Gold V', currentStreak: 5, countedToday: true });
+    expect((await p.streak(7)).currentStreak).toBe(5);
+    expect(seen[0]![0]).toBe('https://solved.ac/api/v4/users/zun');
+    expect(seen[1]![0]).toMatch(/^https:\/\/solved\.ac\/api\/v4\/users\/zun\/activity\/days\?from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}$/);
+    expect(seen[0]![1]).toMatchObject({ 'x-client-id': 'cid', 'x-client-secret': 'secret' });
   });
 });
 

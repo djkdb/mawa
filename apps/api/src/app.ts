@@ -106,6 +106,7 @@ export function createApp(deps: AppDeps) {
       integrations: {
         github: { status: oauth.status('github'), account: oauth.account('github') ?? null, connectUrl: '/auth/github/start', scopes: config.github.scopes, source: oauth.source('github') },
         lms: { status: oauth.status('lms'), account: oauth.account('lms') ?? null, connectUrl: '/auth/lms/connect', baseUrl: config.lms.baseUrl },
+        notion: { status: oauth.status('notion'), account: oauth.account('notion') ?? null, connectUrl: '/auth/notion/start', readTools: ['notion-search', 'notion-fetch'] },
         metricool: { status: oauth.status('metricool'), account: oauth.account('metricool') ?? null, connectUrl: '/auth/metricool/start', scopes: ['mcp:read'] },
         google: { status: oauth.status('google'), account: oauth.account('google') ?? null, connectUrl: '/auth/google/start', services: ['gmail', 'calendar'], scopes: GOOGLE_SCOPES },
       },
@@ -132,7 +133,7 @@ export function createApp(deps: AppDeps) {
     return c.json(v ? { configured: true, ...v } : { configured: false, posts: [], plan: [], bestTimes: [], ageDays: null, summary: '', source: null, plannedFrom: null });
   });
   /** Baekjoon: the handle (public solved.ac profile) and what it shows now. */
-  app.get('/api/jarvis/solvedac', async (c) => c.json({ handle: deps.jarvis.get().solvedacHandle ?? null, study: await readStudy(runs) }));
+  app.get('/api/jarvis/solvedac', async (c) => c.json({ handle: deps.jarvis.get().solvedacHandle ?? null, credentials: Boolean(config.solvedac.clientId && config.solvedac.clientSecret), study: await readStudy(runs) }));
   app.put('/api/jarvis/solvedac', async (c) => {
     const body = z.object({ handle: z.string().trim().regex(/^[A-Za-z0-9_]{2,20}$/).or(z.literal('')) }).safeParse(await c.req.json().catch(() => ({})));
     if (!body.success) return c.json({ error: '백준 아이디는 영문·숫자·_ 2~20자예요' }, 400);
@@ -220,8 +221,8 @@ export function createApp(deps: AppDeps) {
   });
 
   // ---- OAuth ------------------------------------------------------------
-  const ProviderParam = z.enum(['github', 'google', 'metricool']);
-  const AnyProvider = z.enum(['github', 'google', 'lms', 'metricool']);
+  const ProviderParam = z.enum(['github', 'google', 'metricool', 'notion']);
+  const AnyProvider = z.enum(['github', 'google', 'lms', 'metricool', 'notion']);
 
   app.get('/auth/:provider/start', async (c) => {
     const p = ProviderParam.safeParse(c.req.param('provider'));

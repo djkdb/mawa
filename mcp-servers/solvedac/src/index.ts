@@ -12,7 +12,7 @@ export * from './parse.js';
 
 async function main() {
   const mode = resolveMode();
-  const provider = mode === 'demo' ? new DemoSolvedacProvider() : new WebSolvedacProvider(process.env['SOLVEDAC_HANDLE'] ?? '');
+  const provider = mode === 'demo' ? new DemoSolvedacProvider() : new WebSolvedacProvider({ handle: process.env['SOLVEDAC_HANDLE'] ?? '', clientId: process.env['SOLVEDAC_CLIENT_ID'] ?? '', clientSecret: process.env['SOLVEDAC_CLIENT_SECRET'] ?? '' });
   await createSolvedacMcpServer(provider, mode).connect(new StdioServerTransport());
   console.error(`[mawa-solvedac] MCP server ready (mode=${mode})`);
 }
