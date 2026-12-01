@@ -26,6 +26,7 @@ export class RunManager {
   private llm: LLMProvider;
   /** Notice boards from the assistant's store (set by createDeps). */
   noticeSources: () => Array<{ name: string; url: string }> = () => [];
+  solvedacHandle: () => string | undefined = () => undefined;
   /** Append-only, hash-chained audit of every run; written by the server, not rebuilt for display. */
   readonly audit: ChainedAuditLog<AuditRow>;
 
@@ -111,6 +112,10 @@ export class RunManager {
       }
       if (mc) servers.push({ id: 'metricool', command: process.execPath, args: [SERVER_ENTRY('metricool')], env: { METRICOOL_ACCESS_TOKEN: mc.accessToken, METRICOOL_MCP_URL: this.config.metricool.mcpUrl, ...(this.config.metricool.brandId ? { METRICOOL_BRAND_ID: this.config.metricool.brandId } : {}) } });
       else skipped.push({ id: 'metricool', reason: mcReason });
+      // Baekjoon: a public profile on solved.ac; only the handle the user saved is sent.
+      const handle = this.solvedacHandle();
+      if (handle) servers.push({ id: 'solvedac', command: process.execPath, args: [SERVER_ENTRY('solvedac')], env: { SOLVEDAC_HANDLE: handle } });
+      else skipped.push({ id: 'solvedac', reason: 'No Baekjoon handle saved' });
     }
     return { servers, skipped };
   }
@@ -123,7 +128,7 @@ export class RunManager {
     const { servers } = await this.availableServers(mode);
     // The demo week's agent run leaves content out (the sample report stays as recorded), but the
     // assistant's own reads (brief, content page) get the labelled sample content.
-    for (const extra of ['content', 'metricool'] as const) {
+    for (const extra of ['content', 'metricool', 'solvedac'] as const) {
       if (mode === 'demo' && ids.includes(extra)) servers.push({ id: extra, command: process.execPath, args: [SERVER_ENTRY(extra)] });
     }
     const specs = servers.filter((s) => ids.includes(s.id));
@@ -155,6 +160,7 @@ export class RunManager {
       notices: [['list_boards', {}], ['get_notices', { days: 14 }]],
       content: [['get_content_stats', { days: 30 }], ['get_content_plan', { days: 7 }]],
       metricool: [['get_posts', { days: 7 }], ['get_best_times', { days: 1 }]],
+      solvedac: [['get_solved_profile', {}], ['get_solved_streak', { days: 7 }]],
     };
     const executor = new McpToolExecutor({ servers: [spec], mode: 'real', clientName: 'mawa-api-test' });
     const calls: Array<{ tool: string; ok: boolean; summary?: string; count?: number; error?: string }> = [];

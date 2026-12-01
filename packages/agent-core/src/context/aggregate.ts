@@ -144,6 +144,14 @@ function normalize(call: ToolCall, row: unknown): ContextItem | null {
       title = str('title') || `${str('fmt') ?? ''} (no topic yet)`;
       summary = `Planned Instagram ${str('fmt') ?? 'post'} on ${str('date')}: ${title}; to do: ${str('kind')}${r['done'] ? ' (done)' : ''}`;
       break;
+    case 'user':
+      title = `${str('handle') ?? ''} (${str('tierName') ?? ''})`;
+      summary = `Baekjoon (solved.ac) ${str('handle')}: ${str('tierName')}, rating ${r['rating']}, ${r['solvedCount']} problems solved, CLASS ${r['class']}, longest streak ${r['maxStreak'] ?? '?'} days`;
+      break;
+    case 'day':
+      title = `${str('day')} 백준 ${r['solved']}문제`;
+      summary = `Baekjoon solves on ${str('day')} (solved.ac day, from 06:00 KST): ${r['solved']}${r['frozen'] ? ' (streak freeze used)' : ''}`;
+      break;
     case 'besttime':
       title = `${str('day')} ${r['hour']}:00`;
       summary = `Metricool best time to post on Instagram: ${str('day')} ${r['hour']}:00 KST (rank ${r['rank']} that day, score ${r['value']})`;

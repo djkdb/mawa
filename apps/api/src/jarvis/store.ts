@@ -20,6 +20,8 @@ export interface JarvisState {
   noticeSources?: Array<{ name: string; url: string }>;
   /** Words that make a new notice worth a brief line (besides a deadline within two weeks). */
   noticeKeywords?: string[];
+  /** Baekjoon handle for solved.ac (public profile; nothing else is sent). */
+  solvedacHandle?: string;
 }
 
 const empty = (): JarvisState => ({ items: [], suggestions: [], handled: [], briefsSent: [], noticesSeen: [] });

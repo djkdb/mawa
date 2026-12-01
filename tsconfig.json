@@ -26,6 +26,9 @@
       "path": "mcp-servers/metricool"
     },
     {
+      "path": "mcp-servers/solvedac"
+    },
+    {
       "path": "packages/agent-core"
     },
     {

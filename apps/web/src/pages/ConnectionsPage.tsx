@@ -6,6 +6,7 @@ import catalog from '@mawa/shared/demo/mcp-catalog.json';
 import { McpConnections } from '../components/McpConnections.js';
 import { NoticeBoards } from '../components/NoticeBoards.js';
 import { MetricoolConnect } from '../components/MetricoolConnect.js';
+import { SolvedacConnect } from '../components/SolvedacConnect.js';
 import { WireRow } from '../components/McpWire.js';
 import { IS_DEMO_BUILD, getClient, type Status } from '../lib/client.js';
 import { DEFAULT_SCOPES, SCOPE_MEANING, SERVER_COLOR, SERVER_NAME, TOOL_DESC_KO } from '../lib/copy.js';
@@ -112,6 +113,7 @@ export function ConnectionsPage({ status, events, onDisconnect, onConnected }: {
         <McpConnections status={status} events={events} onDisconnect={onDisconnect} onConnectLms={() => setLmsOpen(true)} />
         {(lmsOpen || (IS_DEMO_BUILD && persona().servers.includes('lms'))) && <LmsConnect status={status} onConnected={() => { setLmsOpen(false); onConnected?.(); }} />}
         <MetricoolConnect status={status} onDisconnect={() => onDisconnect('metricool')} />
+        <SolvedacConnect />
         <NoticeBoards />
         <section aria-labelledby="scopes-heading" className="surface mt-4 p-5">
           <h2 id="scopes-heading" className="text-[15px] font-semibold">연결할 때 요청하는 권한</h2>

@@ -1,4 +1,4 @@
-import type { AgentEvent, AgentMode, AuditRow, Chained, ChainCheck, DataPolicy, McpServerId, TrackerItem, TrackerItemInput, TrackerSuggestion, WeeklyWorkReport, ContentPost, ContentSlot, BestTime } from '@mawa/shared';
+import type { AgentEvent, AgentMode, AuditRow, Chained, ChainCheck, DataPolicy, McpServerId, TrackerItem, TrackerItemInput, TrackerSuggestion, WeeklyWorkReport, ContentPost, ContentSlot, BestTime, StudyView } from '@mawa/shared';
 
 export type IntegrationStatus = 'not_configured' | 'disconnected' | 'connected';
 
@@ -102,6 +102,9 @@ export interface JarvisApi {
   saveNotices(b: NoticeBoards): Promise<void>;
   /** Instagram posts' numbers and the posting plan (insta_auto's files). */
   content(): Promise<ContentView>;
+  /** Baekjoon: the saved handle and what solved.ac shows (null when no handle). */
+  solvedac(): Promise<{ handle: string | null; study: StudyView | null }>;
+  saveSolvedac(handle: string): Promise<void>;
   brief(kind: 'morning' | 'evening' | 'weekly', send: boolean): Promise<{ text: string; sent: { discord: string }; runId: string | null }>;
 }
 

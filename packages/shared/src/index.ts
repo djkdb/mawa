@@ -11,3 +11,4 @@ export * from './eval.js';
 export * from './tracker.js';
 export * from './brief.js';
 export * from './content.js';
+export * from './study.js';

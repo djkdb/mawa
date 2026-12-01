@@ -1,6 +1,6 @@
 import { persona } from '../lib/persona.js';
 import { useState } from 'react';
-import { CalendarDays, BarChart3, Clapperboard, GraduationCap, Megaphone, GitBranch, Mail, Link2, Loader2, Stethoscope, Unlink } from 'lucide-react';
+import { CalendarDays, BarChart3, Clapperboard, Flame, GraduationCap, Megaphone, GitBranch, Mail, Link2, Loader2, Stethoscope, Unlink } from 'lucide-react';
 import type { AgentEvent, McpServerId } from '@mawa/shared';
 import catalog from '@mawa/shared/demo/mcp-catalog.json';
 import { IS_DEMO_BUILD, getClient, type IntegrationStatus, type Status } from '../lib/client.js';
@@ -11,7 +11,7 @@ import { SERVER_COLOR, SERVER_NAME } from '../lib/copy.js';
 
 type Catalog = { servers: Record<string, { tools: Array<{ name: string }> }> };
 const CATALOG = catalog as unknown as Catalog;
-const ICON: Record<McpServerId, React.ReactNode> = { github: <GitBranch className="h-4 w-4" aria-hidden />, gmail: <Mail className="h-4 w-4" aria-hidden />, calendar: <CalendarDays className="h-4 w-4" aria-hidden />, lms: <GraduationCap className="h-4 w-4" aria-hidden />, notices: <Megaphone className="h-4 w-4" aria-hidden />, content: <Clapperboard className="h-4 w-4" aria-hidden />, metricool: <BarChart3 className="h-4 w-4" aria-hidden /> };
+const ICON: Record<McpServerId, React.ReactNode> = { github: <GitBranch className="h-4 w-4" aria-hidden />, gmail: <Mail className="h-4 w-4" aria-hidden />, calendar: <CalendarDays className="h-4 w-4" aria-hidden />, lms: <GraduationCap className="h-4 w-4" aria-hidden />, notices: <Megaphone className="h-4 w-4" aria-hidden />, content: <Clapperboard className="h-4 w-4" aria-hidden />, metricool: <BarChart3 className="h-4 w-4" aria-hidden />, solvedac: <Flame className="h-4 w-4" aria-hidden /> };
 const SERVERS: McpServerId[] = ['github', 'gmail', 'calendar', 'lms'];
 
 export function McpConnections({ status, events, onDisconnect, onConnectLms }: { status: Status | null; events: AgentEvent[]; onDisconnect: (p: 'github' | 'google' | 'lms' | 'metricool') => void; onConnectLms?: () => void }) {

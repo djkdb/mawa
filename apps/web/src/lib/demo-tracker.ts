@@ -1,5 +1,5 @@
 import sample from '@mawa/shared/demo/content-sample.json';
-import { DEMO_NOW, briefToText, composeBrief, contentBriefLines, type BestTime, type ContentPost, type ContentSlot, detectSuggestions, stagesOf, type TrackerItem, type TrackerItemInput, type WeeklyWorkReport } from '@mawa/shared';
+import { DEMO_NOW, briefToText, composeBrief, contentBriefLines, studyBriefLines, type StudyView, type BestTime, type ContentPost, type ContentSlot, detectSuggestions, stagesOf, type TrackerItem, type TrackerItemInput, type WeeklyWorkReport } from '@mawa/shared';
 import demoRuns from '@mawa/shared/demo/demo-runs.json';
 import { persona } from './persona.js';
 import type { JarvisApi, TrackerApi, TrackerState } from './types.js';
@@ -92,11 +92,13 @@ export const demoJarvis: JarvisApi = {
   async status() { return { briefTimes: ['08:00', '22:00'], discord: false, persistent: false, lastBrief: null }; },
   async notices() { return { sources: [{ name: '학사 (샘플)', url: 'https://example.invalid/demo-board' }, { name: '장학 (샘플)', url: 'https://example.invalid/demo-board' }, { name: '소프트웨어학부 (샘플)', url: 'https://example.invalid/demo-board' }], keywords: ['장학', '수강', '신청', '마감', '모집', '인턴', '공모전'] }; },
   async saveNotices() { throw new Error('데모에서는 게시판을 바꿀 수 없어요'); },
+  async solvedac() { return { handle: 'sample_student', study: demoStudy() }; },
+  async saveSolvedac() { throw new Error('데모에서는 백준 아이디를 바꿀 수 없어요'); },
   async content() { const c = demoContent(); return { configured: true, ...c, summary: '' }; },
   async brief(kind) {
     const s = read();
     const rec = RUNS.find((r) => r.id === persona().defaultRun) ?? RUNS[0];
-    const text = briefToText(composeBrief({ kind, now: new Date(DEMO_NOW), mode: 'demo', items: s.items, suggestions: s.suggestions, report: rec?.report ?? null, content: demoContentLines(kind) }));
+    const text = briefToText(composeBrief({ kind, now: new Date(DEMO_NOW), mode: 'demo', items: s.items, suggestions: s.suggestions, report: rec?.report ?? null, content: demoContentLines(kind), study: studyBriefLines(kind, demoStudy()) }));
     return { text, sent: { discord: 'demo' }, runId: null };
   },
 };
@@ -125,4 +127,14 @@ function demoContent(): { posts: ContentPost[]; plan: ContentSlot[]; ageDays: nu
 function demoContentLines(kind: 'morning' | 'evening' | 'weekly'): string[] {
   const c = demoContent();
   return contentBriefLines(kind, new Date(DEMO_NOW), c.posts, c.plan, c.ageDays, c.bestTimes);
+}
+
+/** Sample Baekjoon week (labelled): Gold IV, a 12-day streak, nothing solved yet on the demo day. */
+function demoStudy(): StudyView {
+  const today = new Date(Date.parse(DEMO_NOW) + 3 * 3_600_000).toISOString().slice(0, 10); // KST − 6 h
+  const days = Array.from({ length: 13 }, (_, i) => {
+    const day = new Date(Date.parse(`${today}T00:00:00Z`) - i * 86_400_000).toISOString().slice(0, 10);
+    return { sourceId: `solvedac:day:${day}`, date: new Date(Date.parse(`${day}T06:00:00+09:00`)).toISOString(), day, solved: i === 0 ? 0 : (i % 4) + 1, frozen: false };
+  });
+  return { profile: { handle: 'sample_student (샘플)', tier: 12, tierName: 'Gold IV', rating: 1388, solvedCount: 412, class: 3, rank: 18234, maxStreak: 41, url: 'https://example.invalid/solvedac/sample' }, currentStreak: 12, solvedToday: 0, days };
 }

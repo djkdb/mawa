@@ -15,6 +15,7 @@ import { trackerRoutes } from './jarvis/tracker-routes.js';
 import { runBrief, type BriefContributor } from './jarvis/brief.js';
 import { DEFAULT_NOTICE_KEYWORDS, noticesContributor } from './jarvis/notices.js';
 import { contentContributor, readContent } from './jarvis/content.js';
+import { readStudy, studyContributor } from './jarvis/study.js';
 
 export interface AppDeps {
   config: AppConfig;
@@ -44,7 +45,8 @@ export async function createDeps(config: AppConfig): Promise<AppDeps> {
   const jarvis = new JarvisStore(config.jarvis.storePath, config.encryptionKey);
   await jarvis.load();
   runs.noticeSources = () => jarvis.get().noticeSources ?? [];
-  return { config, oauth, runs, store, jarvis, briefContributors: [noticesContributor(runs, jarvis), contentContributor(runs)] };
+  runs.solvedacHandle = () => jarvis.get().solvedacHandle;
+  return { config, oauth, runs, store, jarvis, briefContributors: [noticesContributor(runs, jarvis), studyContributor(runs), contentContributor(runs)] };
 }
 
 const RunBody = z.object({ prompt: z.string().trim().min(1).max(2000), mode: AgentModeSchema.optional(), policy: DataPolicySchema.partial().optional(), /** Demo mode only: whose synthetic week (student | worker). */ persona: z.enum(['student', 'worker']).optional() });
@@ -128,6 +130,14 @@ export function createApp(deps: AppDeps) {
   app.get('/api/jarvis/content', async (c) => {
     const v = await readContent(runs, 30, 7);
     return c.json(v ? { configured: true, ...v } : { configured: false, posts: [], plan: [], bestTimes: [], ageDays: null, summary: '', source: null, plannedFrom: null });
+  });
+  /** Baekjoon: the handle (public solved.ac profile) and what it shows now. */
+  app.get('/api/jarvis/solvedac', async (c) => c.json({ handle: deps.jarvis.get().solvedacHandle ?? null, study: await readStudy(runs) }));
+  app.put('/api/jarvis/solvedac', async (c) => {
+    const body = z.object({ handle: z.string().trim().regex(/^[A-Za-z0-9_]{2,20}$/).or(z.literal('')) }).safeParse(await c.req.json().catch(() => ({})));
+    if (!body.success) return c.json({ error: '백준 아이디는 영문·숫자·_ 2~20자예요' }, 400);
+    await deps.jarvis.update((s) => { if (body.data.handle) s.solvedacHandle = body.data.handle; else delete s.solvedacHandle; });
+    return c.json({ ok: true });
   });
   const BriefBody = z.object({ kind: z.enum(['morning', 'evening', 'weekly']).default('morning'), send: z.boolean().default(true) });
   app.post('/api/jarvis/brief', async (c) => {

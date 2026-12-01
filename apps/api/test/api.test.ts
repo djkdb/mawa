@@ -149,7 +149,7 @@ describe('real mode integrity', () => {
     const status = await (await app.request('/api/status')).json();
     expect(status.integrations.github.status).toBe('connected');
     expect(status.realMode.servers).toEqual(['github']);
-    expect(status.realMode.skipped.map((s: { id: string }) => s.id)).toEqual(['gmail', 'calendar', 'lms', 'notices', 'content', 'metricool']);
+    expect(status.realMode.skipped.map((s: { id: string }) => s.id)).toEqual(['gmail', 'calendar', 'lms', 'notices', 'content', 'metricool', 'solvedac']);
     expect(JSON.stringify(status)).not.toContain('invalid-token-for-test');
 
     const start = await app.request('/api/agent/run', { method: 'POST', body: JSON.stringify({ prompt: 'x', mode: 'real' }), headers: { 'content-type': 'application/json' } });
@@ -303,5 +303,26 @@ describe('content (insta_auto)', () => {
     const app = await makeApp({ AGENT_MODE: 'real' });
     expect(await (await app.request('/api/jarvis/content')).json()).toMatchObject({ configured: false, posts: [], plan: [] });
     expect(((await (await app.request('/api/jarvis')).json()) as { content: boolean }).content).toBe(false);
+  });
+});
+
+describe('백준 (solved.ac)', () => {
+  it('demo: sample streak in the API and an evening warning when nothing is solved yet', async () => {
+    const app = await makeApp();
+    const v = (await (await app.request('/api/jarvis/solvedac')).json()) as { study: { currentStreak: number; solvedToday: number; profile: { tierName: string } } };
+    expect(v.study).toMatchObject({ currentStreak: 12, solvedToday: 0, profile: { tierName: 'Gold IV' } });
+    const b = (await (await app.request('/api/jarvis/brief', { method: 'POST', body: JSON.stringify({ kind: 'evening', send: false }), headers: { 'content-type': 'application/json' } })).json()) as { text: string };
+    expect(b.text).toMatch(/■ 백준\n• 🔴 오늘 아직 0문제 — 새벽 6시 전에 한 문제 풀어야 스트릭 12일이 이어져요/);
+  }, 60_000);
+
+  it('real: off until a handle is saved; the handle is validated', async () => {
+    const app = await makeApp({ AGENT_MODE: 'real' });
+    expect(await (await app.request('/api/jarvis/solvedac')).json()).toEqual({ handle: null, study: null });
+    const bad = await app.request('/api/jarvis/solvedac', { method: 'PUT', body: JSON.stringify({ handle: 'a b; rm' }), headers: { 'content-type': 'application/json' } });
+    expect(bad.status).toBe(400);
+    const ok = await app.request('/api/jarvis/solvedac', { method: 'PUT', body: JSON.stringify({ handle: 'zun_it' }), headers: { 'content-type': 'application/json' } });
+    expect(ok.status).toBe(200);
+    const status = (await (await app.request('/api/status')).json()) as { realMode: { servers: string[] } };
+    expect(status.realMode.servers).toContain('solvedac');
   });
 });

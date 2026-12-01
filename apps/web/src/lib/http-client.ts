@@ -37,6 +37,8 @@ export class HttpClient implements AgentClient {
     notices: () => this.json<NoticeBoards>('GET', '/api/jarvis/notices'),
     saveNotices: async (b) => { await this.json('PUT', '/api/jarvis/notices', b); },
     content: () => this.json<ContentView>('GET', '/api/jarvis/content'),
+    solvedac: () => this.json('GET', '/api/jarvis/solvedac'),
+    saveSolvedac: async (handle) => { await this.json('PUT', '/api/jarvis/solvedac', { handle }); },
     brief: (kind, send) => this.json('POST', '/api/jarvis/brief', { kind, send }),
   };
 

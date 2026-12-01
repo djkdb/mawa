@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /** Where a piece of context came from. One entry per integration. */
-export const SourceTypeSchema = z.enum(['github', 'gmail', 'calendar', 'lms', 'notices', 'content', 'metricool']);
+export const SourceTypeSchema = z.enum(['github', 'gmail', 'calendar', 'lms', 'notices', 'content', 'metricool', 'solvedac']);
 export type SourceType = z.infer<typeof SourceTypeSchema>;
 
 /**

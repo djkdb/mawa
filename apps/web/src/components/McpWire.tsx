@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { ArrowLeft, ArrowRight, CalendarDays, ChevronRight, BarChart3, Clapperboard, Cpu, GitBranch, GraduationCap, Mail, Megaphone } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, ChevronRight, BarChart3, Clapperboard, Flame, Cpu, GitBranch, GraduationCap, Mail, Megaphone } from 'lucide-react';
 import type { AgentEvent, McpServerId } from '@mawa/shared';
 import { SERVER_COLOR, SERVER_NAME } from '../lib/copy.js';
 
 type Connected = Extract<AgentEvent, { type: 'mcp_server_connected' }>;
 type Message = Extract<AgentEvent, { type: 'mcp_message' }>;
 
-const SERVERS: McpServerId[] = ['github', 'gmail', 'calendar', 'lms', 'notices', 'content', 'metricool'];
-const ICON: Record<McpServerId, typeof Mail> = { github: GitBranch, gmail: Mail, calendar: CalendarDays, lms: GraduationCap, notices: Megaphone, content: Clapperboard, metricool: BarChart3 };
+const SERVERS: McpServerId[] = ['github', 'gmail', 'calendar', 'lms', 'notices', 'content', 'metricool', 'solvedac'];
+const ICON: Record<McpServerId, typeof Mail> = { github: GitBranch, gmail: Mail, calendar: CalendarDays, lms: GraduationCap, notices: Megaphone, content: Clapperboard, metricool: BarChart3, solvedac: Flame };
 
 export function kb(bytes: number): string {
   return bytes < 1024 ? `${bytes}B` : `${(bytes / 1024).toFixed(1)}KB`;

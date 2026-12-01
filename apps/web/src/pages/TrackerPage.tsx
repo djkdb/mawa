@@ -5,6 +5,7 @@ import { IS_DEMO_BUILD, getClient } from '../lib/client.js';
 import { friendlyError } from '../lib/friendly-error.js';
 import type { TrackerState } from '../lib/types.js';
 import { ContentPanel } from '../components/ContentPanel.js';
+import { StudyCard } from '../components/StudyCard.js';
 
 /**
  * 커리어·활동: internship applications and 공모전·대외활동 in one place. What the assistant found in
@@ -111,6 +112,7 @@ export function TrackerPage() {
         </details>
       )}
       {items.length === 0 && sugs.length === 0 && <p className="text-center text-sm text-text-3">아직 없어요. 「메일·캘린더에서 찾기」로 지원 메일을 찾거나 「직접 추가」로 넣어 보세요.</p>}
+      <StudyCard />
       <ContentPanel />
     </div>
   );

@@ -22,6 +22,8 @@ export interface BriefInput {
   notices?: Array<{ title: string; board: string; due?: string; url?: string }>;
   /** One line per content stat (Metricool), already worded. */
   content?: string[];
+  /** Algorithm study (solved.ac), already worded. */
+  study?: string[];
   /** Where to read the full report. */
   link?: string;
   /** Why the report part is missing, said instead of silently leaving it out. */
@@ -53,6 +55,7 @@ export function composeBrief(i: BriefInput): Brief {
   }
 
   if (i.notices?.length) sections.push({ name: `새 공지 ${i.notices.length}`, lines: i.notices.slice(0, 6).map((n) => `[${n.board}] ${n.title}${n.due ? ` · ${n.due}` : ''}`) });
+  if (i.study?.length) sections.push({ name: '백준', lines: i.study.slice(0, 3) });
   if (i.content?.length) sections.push({ name: '콘텐츠 성과', lines: i.content.slice(0, 6) });
   const pending = i.suggestions.length;
   if (pending) sections.push({ name: '확인 필요', lines: [`메일에서 찾은 지원·활동 소식 ${pending}건 — 커리어·활동 화면에서 추가하거나 무시하세요.`] });
