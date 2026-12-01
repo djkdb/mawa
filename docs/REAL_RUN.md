@@ -185,7 +185,12 @@ npm run start:real
    - **올릴 계획 — insta_auto** (선택): `.env`에 `INSTA_AUTO_DIR=insta_auto 폴더 절대경로` 를 넣으면 주간 계획(`data/weekcal.json`)을 **읽기만** 합니다. 일요일 밤 주간 회고에서 다음 7일 마감·일정이 4개 이상인데 올릴 계획도 3개 이상이면 「이번 주 조절」로 몇 개를 다음 주로 미룰지 제안해요(제안만, 계획은 안 바꿈). Metricool 을 연결하지 않았으면 insta_auto 가 받아 둔 수치(`data/insights/`)를 대신 씁니다. 올리기는 지금처럼 insta_auto(업로드 폴더)가 합니다.
 6. **백준 (solved.ac)** (3분): solved.ac API v4 는 **앱 등록**이 필요합니다(무료). [backstage.solved.ac → 애플리케이션 → 새 앱](https://backstage.solved.ac/ko/developer/apps) → 받은 client id·secret 을 `.env` 의 `SOLVEDAC_CLIENT_ID=`·`SOLVEDAC_CLIENT_SECRET=` 에 넣고(secret 은 비밀번호처럼, 채팅 금지) 서버 재시작 → 연결 → **백준** 에 백준 아이디 → 저장 → 「테스트」. 백준 로그인은 필요 없어요(공개 프로필). 밤 브리핑에 「오늘 아직 0문제 — 새벽 6시 전에…」 가 뜹니다. solved.ac 는 클라우드 서버를 막으므로(Cloudflare) **내 PC에서** 됩니다.
 7. **Notion** (1분): 연결 → **Notion (노트)** → 「Notion 로그인하고 연결」 → Notion 에서 허용할 페이지 고르기. 「메일·캘린더에서 찾기」 가 노트의 마감·면접 날짜도 제안하고, 리포트를 만들 때 AI 가 노트를 찾아볼 수 있어요. Notion 은 읽기 전용 권한이 없어서 mawa 가 **검색·읽기 두 도구만** 부릅니다.
-8. 확인: 설정 → **자비스 브리핑** → 「미리보기」(보내지 않음) → 「지금 보내기」. 터미널에서는 `npm run brief -- morning --preview`.
+8. **폰에서 대답하기 — Discord 봇** (5분, 선택): 브리핑은 웹후크로 오고, 봇이 있으면 폰에서 `/오늘` `/마감` `/백준` `/제안`(추가·무시 버튼) `/브리핑` `/물어봐 이번 주 마감 정리해줘` 를 쓸 수 있어요.
+   1. [discord.com/developers/applications](https://discord.com/developers/applications) → New Application → **Bot** → Reset Token → 복사 → `.env` 의 `DISCORD_BOT_TOKEN=` (비밀번호처럼, 채팅 금지)
+   2. **OAuth2 → URL Generator** → scopes `bot` + `applications.commands` (권한은 체크 안 해도 됨) → 만든 주소를 열어 내 서버에 추가
+   3. Discord 설정 → 고급 → **개발자 모드** 켜기 → 내 이름 우클릭 → **사용자 ID 복사** → `DISCORD_OWNER_ID=` · 서버 이름 우클릭 → **서버 ID 복사** → `DISCORD_GUILD_ID=` (명령이 바로 뜸)
+   4. 서버 재시작 → Discord 에서 `/` 입력. **나(DISCORD_OWNER_ID)만** 쓸 수 있고, 답은 나에게만 보입니다. 다른 사람이 누르면 거절하고 아무것도 읽지 않아요.
+9. 확인: 설정 → **자비스 브리핑** → 「미리보기」(보내지 않음) → 「지금 보내기」. 터미널에서는 `npm run brief -- morning --preview`.
 
 브리핑은 내 PC를 떠나므로(Discord) 메일 주소·전화번호·학번 같은 것은 가린 뒤 보냅니다. 상태(트래커·게시판·보낸 기록)는 `SESSION_ENCRYPTION_KEY`로 암호화해 `.tokens/jarvis.enc.json`에 둡니다.
 
@@ -200,6 +205,7 @@ npm run start:real
 | 브리핑이 안 옴 | 서버가 꺼져 있었음(켜진 뒤 3시간 안이면 보냄 · `npm run autostart -- install` 권장) · doctor의 Discord 줄 확인 · 설정 → 자비스 브리핑의 마지막 전송 결과 |
 | 학교 공지 테스트가 「접속이 차단됨」 | 학교 사이트의 해외 접속 차단 → 한국의 내 PC에서 실행, 또는 RSS 주소 사용 |
 | 인스타 콘텐츠가 「아직 받은 수치가 없어요」 | 연결 화면에서 Metricool 연결, 또는 insta_auto 에서 `python3 auto.py week --sync` |
+| Discord 에 `/` 명령이 안 뜸 | 봇을 서버에 추가했는지(2단계) · `DISCORD_GUILD_ID` 가 없으면 전체 등록이라 최대 1시간 · 서버 로그의 `[bot]` 줄 |
 | 백준 테스트가 「app credentials」 | `SOLVEDAC_CLIENT_ID`·`SOLVEDAC_CLIENT_SECRET` 이 없거나 틀림 → backstage.solved.ac 에서 다시 복사 |
 | 백준 테스트가 「Cloudflare」 | solved.ac 가 그 컴퓨터를 막음 → 내 PC(집·학교 인터넷)에서 실행 |
 | Notion 에 노트가 안 나옴 | Notion 연결 화면에서 그 페이지를 허용했는지 · 다시 연결해서 페이지 고르기 |

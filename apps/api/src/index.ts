@@ -4,6 +4,7 @@ import { loadConfig, loadDotenv } from './config.js';
 import { startScheduler } from './jarvis/brief.js';
 import { startSpikeWatch } from './jarvis/spike.js';
 import { startReminders } from './jarvis/reminders.js';
+import { startDiscordBot } from './jarvis/discord-bot.js';
 
 let config: ReturnType<typeof loadConfig>;
 let deps: Awaited<ReturnType<typeof createDeps>>;
@@ -29,6 +30,9 @@ const server = serve({ fetch: app.fetch, port: config.port, hostname: config.hos
 startScheduler({ runs: deps.runs, store: deps.jarvis, config, contributors: deps.briefContributors });
 startSpikeWatch({ runs: deps.runs, store: deps.jarvis, config });
 startReminders({ runs: deps.runs, store: deps.jarvis, config });
+// Two-way Discord only with an owner id: without it anyone in the server could read your data.
+if (config.jarvis.bot) startDiscordBot({ runs: deps.runs, store: deps.jarvis, config, contributors: deps.briefContributors }, config.jarvis.bot);
+else if (process.env['DISCORD_BOT_TOKEN']) console.log('[bot] DISCORD_BOT_TOKEN is set but DISCORD_OWNER_ID (your Discord user id, digits) is missing or invalid — the bot stays off');
 if (!config.jarvis.briefTimes.length) console.log('[jarvis] scheduled briefs off (JARVIS_BRIEF_TIMES=off)');
 else if (config.jarvis.discordWebhook) console.log(`[jarvis] briefs at ${config.jarvis.briefTimes.join(', ')} KST → Discord`);
 else console.log('[jarvis] scheduled briefs off until DISCORD_WEBHOOK_URL is set (preview: Settings → 자비스 브리핑, or npm run brief -- morning --preview)');

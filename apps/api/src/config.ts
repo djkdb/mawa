@@ -42,6 +42,10 @@ const EnvSchema = z.object({
   JARVIS_STORE_PATH: z.string().optional(),
   /** Where briefs go. Discord: Server settings → Integrations → Webhooks → Copy URL. A secret: .env only. */
   DISCORD_WEBHOOK_URL: z.string().optional(),
+  /** Two-way Discord: a bot of your own (secret), and your Discord user id — the only person it answers. */
+  DISCORD_BOT_TOKEN: z.string().optional(),
+  DISCORD_OWNER_ID: z.string().optional(),
+  DISCORD_GUILD_ID: z.string().optional(),
   /** Brief times in Asia/Seoul, e.g. "08:00,22:00". "off" disables the schedule. */
   JARVIS_BRIEF_TIMES: z.string().default('08:00,22:00'),
   /** The insta_auto folder on this PC: its Metricool snapshots and weekly plan are read (never written). */
@@ -83,7 +87,7 @@ export interface AppConfig {
   encryptionKey?: string;
   tokenStorePath: string;
   runStorePath: string;
-  jarvis: { storePath: string; discordWebhook?: string; briefTimes: string[]; instaAutoDir?: string; /** null = off */ spikeFactor: number | null };
+  jarvis: { storePath: string; discordWebhook?: string; bot?: { token: string; ownerId: string; guildId?: string }; briefTimes: string[]; instaAutoDir?: string; /** null = off */ spikeFactor: number | null };
   auditLogPath: string;
   auditSigningKeyPath: string;
   /** The base policy every run starts from, and where it came from. */
@@ -122,6 +126,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     jarvis: {
       storePath: e.JARVIS_STORE_PATH ?? resolve(root, '.tokens', 'jarvis.enc.json'),
       ...(e.DISCORD_WEBHOOK_URL ? { discordWebhook: discordUrl(e.DISCORD_WEBHOOK_URL) } : {}),
+      ...(e.DISCORD_BOT_TOKEN && e.DISCORD_OWNER_ID && /^\d{15,22}$/.test(e.DISCORD_OWNER_ID.trim()) ? { bot: { token: e.DISCORD_BOT_TOKEN.trim(), ownerId: e.DISCORD_OWNER_ID.trim(), ...(e.DISCORD_GUILD_ID && /^\d{15,22}$/.test(e.DISCORD_GUILD_ID.trim()) ? { guildId: e.DISCORD_GUILD_ID.trim() } : {}) } } : {}),
       ...(e.INSTA_AUTO_DIR ? { instaAutoDir: resolve(e.INSTA_AUTO_DIR) } : {}),
       spikeFactor: e.JARVIS_SPIKE_FACTOR.trim() === 'off' ? null : Math.max(1.5, Number(e.JARVIS_SPIKE_FACTOR) || 3),
       briefTimes: e.JARVIS_BRIEF_TIMES.trim() === 'off' ? [] : e.JARVIS_BRIEF_TIMES.split(',').map((t) => t.trim()).filter((t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)),

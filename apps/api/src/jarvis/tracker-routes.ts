@@ -87,35 +87,45 @@ export function trackerRoutes(app: Hono, runs: RunManager, store: JarvisStore) {
   app.post('/api/tracker/scan', async (c) => c.json(await scanTracker(runs, store)));
 
   app.post('/api/tracker/suggestions/:id/accept', async (c) => {
-    const sug = store.get().suggestions.find((x) => x.id === c.req.param('id'));
-    if (!sug) return c.json({ error: 'Not found' }, 404);
     const over = Accept.safeParse(await c.req.json().catch(() => ({})));
-    const title = (over.success && over.data.title) || sug.title;
-    const stage = (over.success && over.data.stage) || sug.stage;
-    let result: TrackerItem | undefined;
-    await store.update((s) => {
-      const target = sug.updates ? s.items.find((i) => i.id === sug.updates) : undefined;
-      if (target) {
-        // Moving forward or to a closed stage; dates are merged, never dropped.
-        const order = stagesOf(target.kind);
-        const nextStage = CLOSED_STAGES.has(stage) || order.indexOf(stage) > order.indexOf(target.stage) ? stage : target.stage;
-        const dates = [...target.dates, ...sug.dates.filter((d) => !target.dates.some((x) => x.label === d.label && x.at === d.at))];
-        result = { ...target, stage: nextStage, dates, sources: [...new Set([...target.sources, sug.evidence.sourceId])], updatedAt: new Date().toISOString() };
-        s.items = s.items.map((i) => (i.id === target.id ? result! : i));
-      } else {
-        result = store.newItem({ kind: sug.kind, title, stage, dates: sug.dates, ...(sug.category ? { category: sug.category } : {}), ...(sug.evidence.url ? { url: sug.evidence.url } : {}) }, sug.evidence.sourceId.startsWith('notices:') ? 'notice' : sug.evidence.sourceId.startsWith('notion:') ? 'notion' : sug.evidence.from === '캘린더' ? 'calendar' : 'gmail', [sug.evidence.sourceId]);
-        s.items.push(result);
-      }
-      s.handled.push(sug.evidence.sourceId);
-      s.suggestions = s.suggestions.filter((x) => x.id !== sug.id);
-    });
-    return c.json(result);
+    const result = await acceptSuggestion(store, c.req.param('id'), over.success ? over.data : {});
+    return result ? c.json(result) : c.json({ error: 'Not found' }, 404);
   });
 
-  app.post('/api/tracker/suggestions/:id/dismiss', async (c) => {
-    const sug = store.get().suggestions.find((x) => x.id === c.req.param('id'));
-    if (!sug) return c.json({ error: 'Not found' }, 404);
-    await store.update((s) => { s.handled.push(sug.evidence.sourceId); s.suggestions = s.suggestions.filter((x) => x.id !== sug.id); });
-    return c.json({ ok: true });
+  app.post('/api/tracker/suggestions/:id/dismiss', async (c) => (await dismissSuggestion(store, c.req.param('id')) ? c.json({ ok: true }) : c.json({ error: 'Not found' }, 404)));
+}
+
+/**
+ * Accept a suggestion (web and Discord bot): a new item, or the existing one moved forward with the
+ * dates merged (never dropped). The evidence is marked handled so it is not suggested again.
+ */
+export async function acceptSuggestion(store: JarvisStore, id: string, over: { title?: string | undefined; stage?: string | undefined } = {}): Promise<TrackerItem | null> {
+  const sug = store.get().suggestions.find((x) => x.id === id);
+  if (!sug) return null;
+  const title = over.title || sug.title;
+  const stage = over.stage || sug.stage;
+  let result: TrackerItem | undefined;
+  await store.update((s) => {
+    const target = sug.updates ? s.items.find((i) => i.id === sug.updates) : undefined;
+    if (target) {
+      const order = stagesOf(target.kind);
+      const nextStage = CLOSED_STAGES.has(stage) || order.indexOf(stage) > order.indexOf(target.stage) ? stage : target.stage;
+      const dates = [...target.dates, ...sug.dates.filter((d) => !target.dates.some((x) => x.label === d.label && x.at === d.at))];
+      result = { ...target, stage: nextStage, dates, sources: [...new Set([...target.sources, sug.evidence.sourceId])], updatedAt: new Date().toISOString() };
+      s.items = s.items.map((i) => (i.id === target.id ? result! : i));
+    } else {
+      result = store.newItem({ kind: sug.kind, title, stage, dates: sug.dates, ...(sug.category ? { category: sug.category } : {}), ...(sug.evidence.url ? { url: sug.evidence.url } : {}) }, sug.evidence.sourceId.startsWith('notices:') ? 'notice' : sug.evidence.sourceId.startsWith('notion:') ? 'notion' : sug.evidence.from === '캘린더' ? 'calendar' : 'gmail', [sug.evidence.sourceId]);
+      s.items.push(result);
+    }
+    s.handled.push(sug.evidence.sourceId);
+    s.suggestions = s.suggestions.filter((x) => x.id !== sug.id);
   });
+  return result ?? null;
+}
+
+export async function dismissSuggestion(store: JarvisStore, id: string): Promise<boolean> {
+  const sug = store.get().suggestions.find((x) => x.id === id);
+  if (!sug) return false;
+  await store.update((s) => { s.handled.push(sug.evidence.sourceId); s.suggestions = s.suggestions.filter((x) => x.id !== sug.id); });
+  return true;
 }

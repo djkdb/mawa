@@ -43,6 +43,8 @@ else if (/^[0-9a-fA-F]{64}$/.test(env.SESSION_ENCRYPTION_KEY.trim())) ok('SESSIO
 if (!has('DISCORD_WEBHOOK_URL')) warn('DISCORD_WEBHOOK_URL 없음 → 브리핑은 설정 화면 미리보기만 (선택)', 'Discord 채널 설정 → 연동 → 웹후크 → 새 웹후크 → URL 복사 → .env에 DISCORD_WEBHOOK_URL=');
 else if (/^https:\/\/(ptb\.|canary\.)?discord(app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(env.DISCORD_WEBHOOK_URL.trim())) ok(`Discord 웹훅 있음 · 브리핑 ${env.JARVIS_BRIEF_TIMES || '08:00,22:00'} (서버가 켜져 있을 때)`);
 else fail('DISCORD_WEBHOOK_URL 형식 오류 (https://discord.com/api/webhooks/숫자/토큰 이어야 함)', 'Discord에서 웹후크 URL을 다시 복사');
+if (has('DISCORD_BOT_TOKEN') && !/^\d{15,22}$/.test((env.DISCORD_OWNER_ID ?? '').trim())) fail('DISCORD_BOT_TOKEN 이 있는데 DISCORD_OWNER_ID(내 Discord 사용자 ID, 숫자)가 없음 — 봇이 꺼져 있어요', 'Discord 개발자 모드 → 내 이름 우클릭 → 사용자 ID 복사 → .env 에 DISCORD_OWNER_ID=');
+else if (has('DISCORD_BOT_TOKEN')) ok(`Discord 봇 있음 · 주인만 대답${has('DISCORD_GUILD_ID') ? ' · 서버 명령 바로 등록' : ' · 전체 등록(최대 1시간)'}`);
 if (has('SOLVEDAC_CLIENT_ID') !== has('SOLVEDAC_CLIENT_SECRET')) fail('SOLVEDAC_CLIENT_ID 와 SOLVEDAC_CLIENT_SECRET 중 하나만 있음', 'backstage.solved.ac → 애플리케이션 에서 두 값을 모두 복사');
 else if (has('SOLVEDAC_CLIENT_ID')) ok('solved.ac 앱 등록됨 · 백준 아이디는 앱의 연결 화면에서');
 else warn('SOLVEDAC_CLIENT_ID 없음 → 백준 스트릭은 꺼짐 (선택)', 'backstage.solved.ac → 애플리케이션 → 새 앱 → .env 에 SOLVEDAC_CLIENT_ID=·SOLVEDAC_CLIENT_SECRET=');
