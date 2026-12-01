@@ -6,6 +6,11 @@ import { auditRows, type AgentEvent, type AgentMode, type AuditRow, type DataPol
 import type { OAuthService } from '../auth/oauth.js';
 import type { AppConfig } from '../config.js';
 
+/** A source left out of a run, and whether it was set up and has stopped working (needs the user). */
+export type Skipped = { id: McpServerId; reason: string; broken?: true };
+/** Errors that mean "sign in again", not "try later". */
+export const AUTH_FAILURE = /\b401\b|\b403\b|unauthori[sz]ed|invalid_grant|invalid[_ ]token|expired|revoked|forbidden|credentials|reconnect|토큰|만료/i;
+
 const SERVER_ENTRY = (id: McpServerId) => fileURLToPath(new URL(`../../../../mcp-servers/${id}/dist/index.js`, import.meta.url));
 
 export interface StartRunInput {
@@ -52,6 +57,28 @@ export class RunManager {
     }
   }
 
+  /**
+   * The last read from each source: failing (with why) or fine. A connection can look connected and
+   * still fail every call (an expired or revoked token, a reset LMS key); the brief says so instead
+   * of quietly leaving that source out.
+   */
+  readonly health = new Map<McpServerId, { error: string; at: string }>();
+  private noteHealth(id: McpServerId, error: string | null) {
+    if (error === null) this.health.delete(id);
+    else this.health.set(id, { error: error.slice(0, 300), at: new Date().toISOString() });
+  }
+
+  /** Sources that need the user: refresh failures now, and auth-like failures on the last read. */
+  async brokenSources(): Promise<Array<{ id: McpServerId; reason: string }>> {
+    if (this.config.defaultMode === 'demo') return [];
+    const { skipped } = await this.availableServers('real');
+    const out = skipped.filter((s) => s.broken).map(({ id, reason }) => ({ id, reason }));
+    for (const [id, h] of this.health) {
+      if (!out.some((o) => o.id === id) && AUTH_FAILURE.test(h.error)) out.push({ id, reason: h.error });
+    }
+    return out;
+  }
+
   /** The mode runs default to (AGENT_MODE). Demo servers live on the pinned demo clock. */
   get mode(): AgentMode { return this.config.defaultMode; }
 
@@ -60,12 +87,12 @@ export class RunManager {
   }
 
   /** Which servers would run in each mode, and why some are unavailable. */
-  async availableServers(mode: AgentMode, persona?: 'student' | 'worker'): Promise<{ servers: McpServerSpec[]; skipped: Array<{ id: McpServerId; reason: string }> }> {
+  async availableServers(mode: AgentMode, persona?: 'student' | 'worker'): Promise<{ servers: McpServerSpec[]; skipped: Skipped[] }> {
     const all: McpServerId[] = persona === 'worker' ? ['github', 'gmail', 'calendar'] : ['github', 'gmail', 'calendar', 'lms', 'notices'];
     if (mode === 'demo') return { servers: all.map((id) => ({ id, command: process.execPath, args: [SERVER_ENTRY(id)] })), skipped: [] };
 
     const servers: McpServerSpec[] = [];
-    const skipped: Array<{ id: McpServerId; reason: string }> = [];
+    const skipped: Skipped[] = [];
     let gh = null;
     let ghReason = this.oauth.status('github') === 'not_configured' ? 'GitHub OAuth not configured' : 'GitHub not connected';
     if (this.oauth.status('github') === 'connected') {
@@ -76,9 +103,15 @@ export class RunManager {
       }
     }
     if (gh) servers.push({ id: 'github', command: process.execPath, args: [SERVER_ENTRY('github')], env: { GITHUB_TOKEN: gh.accessToken, ...(this.config.github.apiUrl !== 'https://api.github.com' ? { GITHUB_API_URL: this.config.github.apiUrl } : {}) } });
-    else skipped.push({ id: 'github', reason: ghReason });
+    else skipped.push({ id: 'github', reason: ghReason, ...(this.oauth.status('github') === 'connected' ? { broken: true } : {}) });
 
-    const google = this.oauth.status('google') === 'connected' ? await this.oauth.freshGoogleToken() : null;
+    // A Google app in testing mode drops its refresh token after 7 days: the refresh then throws. That
+    // must not take every other source down with it, so it becomes a broken connection instead.
+    let google = null;
+    let googleBroken: string | null = null;
+    if (this.oauth.status('google') === 'connected') {
+      try { google = await this.oauth.freshGoogleToken(); } catch (err) { googleBroken = `Google token refresh failed — reconnect Google (${err instanceof Error ? err.message : String(err)})`; }
+    }
     for (const id of ['gmail', 'calendar'] as const) {
       if (google) {
         servers.push({
@@ -90,7 +123,7 @@ export class RunManager {
           env: { GOOGLE_ACCESS_TOKEN: google.accessToken },
         });
       } else {
-        skipped.push({ id, reason: this.oauth.status('google') === 'not_configured' ? 'Google OAuth not configured' : 'Google not connected' });
+        skipped.push(googleBroken ? { id, reason: googleBroken, broken: true } : { id, reason: this.oauth.status('google') === 'not_configured' ? 'Google OAuth not configured' : 'Google not connected' });
       }
     }
     const lms = this.oauth.status('lms') === 'connected' ? this.oauth.token('lms') : null;
@@ -111,7 +144,7 @@ export class RunManager {
         try { mc = await this.oauth.freshMetricoolToken(); } catch (err) { mcReason = `Metricool token refresh failed (reconnect Metricool): ${err instanceof Error ? err.message : String(err)}`; }
       }
       if (mc) servers.push({ id: 'metricool', command: process.execPath, args: [SERVER_ENTRY('metricool')], env: { METRICOOL_ACCESS_TOKEN: mc.accessToken, METRICOOL_MCP_URL: this.config.metricool.mcpUrl, ...(this.config.metricool.brandId ? { METRICOOL_BRAND_ID: this.config.metricool.brandId } : {}) } });
-      else skipped.push({ id: 'metricool', reason: mcReason });
+      else skipped.push({ id: 'metricool', reason: mcReason, ...(this.oauth.status('metricool') === 'connected' ? { broken: true } : {}) });
       // Notion: Notion's own MCP server; the adapter calls only search and fetch (its OAuth has no read-only scope).
       let nt = null;
       let ntReason = 'Notion not connected';
@@ -119,7 +152,7 @@ export class RunManager {
         try { nt = await this.oauth.freshMcpToken('notion'); } catch (err) { ntReason = `Notion token refresh failed (reconnect Notion): ${err instanceof Error ? err.message : String(err)}`; }
       }
       if (nt) servers.push({ id: 'notion', command: process.execPath, args: [SERVER_ENTRY('notion')], env: { NOTION_ACCESS_TOKEN: nt.accessToken, NOTION_MCP_URL: this.config.notion.mcpUrl } });
-      else skipped.push({ id: 'notion', reason: ntReason });
+      else skipped.push({ id: 'notion', reason: ntReason, ...(this.oauth.status('notion') === 'connected' ? { broken: true } : {}) });
       // Baekjoon: a public profile on solved.ac; only the handle the user saved is sent.
       // solved.ac v4 also needs the user's own app credentials (sent only to solved.ac).
       const handle = this.solvedacHandle();
@@ -147,6 +180,7 @@ export class RunManager {
       return await fn(async (server, name, input) => {
         if (!specs.some((s) => s.id === server)) return null;
         const r = await executor.callTool({ id: `jarvis_${name}`, server, name, input });
+        this.noteHealth(server, r.status === 'ok' ? null : r.error.message);
         return r.status === 'ok' ? r.output : null;
       }, specs.map((s) => s.id));
     } finally {
@@ -178,6 +212,7 @@ export class RunManager {
     try {
       for (const [name, input] of PROBES[id]) {
         const r = await executor.callTool({ id: `test_${name}`, server: id, name, input });
+        this.noteHealth(id, r.status === 'ok' ? null : r.error.message);
         if (r.status === 'ok') calls.push({ tool: name, ok: true, summary: r.output.summary, ...(Array.isArray(r.output.data) ? { count: r.output.data.length } : {}) });
         else calls.push({ tool: name, ok: false, error: r.error.message.slice(0, 300) });
       }

@@ -21,6 +21,8 @@ export type BriefContributor = (kind: BriefKind, now: Date) => Promise<Partial<{
  * One brief: refresh the trackers from mail, run the agent for the brief's question (when a source is
  * connected), compose, mask identifiers, send. A failed run is said in the brief, not hidden.
  */
+const SOURCE_KO: Partial<Record<string, string>> = { github: 'GitHub', gmail: 'Google (Gmail·캘린더)', calendar: 'Google (Gmail·캘린더)', lms: 'eCampus', notices: '학교 공지', content: 'insta_auto', metricool: 'Metricool', notion: 'Notion', solvedac: '백준(solved.ac)' };
+
 export async function runBrief(kind: BriefKind, deps: { runs: RunManager; store: JarvisStore; config: AppConfig; contributors?: BriefContributor[]; send?: boolean; fetchImpl?: typeof fetch }): Promise<BriefResult> {
   const { runs, store, config } = deps;
   const now = runs.mode === 'demo' ? new Date(DEMO_NOW) : new Date();
@@ -47,8 +49,10 @@ export async function runBrief(kind: BriefKind, deps: { runs: RunManager; store:
     try { const x = await c(kind, now); if (x.notices) extra.notices = [...(extra.notices ?? []), ...x.notices]; if (x.content) extra.content = [...(extra.content ?? []), ...x.content]; if (x.study) extra.study = [...(extra.study ?? []), ...x.study]; } catch (err) { console.error('[brief] contributor failed:', (err as Error).message); }
   }
 
+  // After the reads above, so a token that failed during this brief is reported in it.
+  const attention = [...new Set((await runs.brokenSources().catch(() => [])).map((b) => `${SOURCE_KO[b.id] ?? b.id} 연결이 끊겼어요 — 연결 화면에서 다시 연결하세요${/7 days|invalid_grant/i.test(b.reason) ? ' (Google 테스트 앱은 7일마다)' : ''}`))];
   const s = store.get();
-  const brief = mask(composeBrief({ kind, now, mode: runs.mode, items: s.items, suggestions: s.suggestions, report, ...(reportNote ? { reportNote } : {}), ...extra, ...(runId ? { link: `${config.webOrigin}/#/report/${runId}` } : {}) }));
+  const brief = mask(composeBrief({ kind, now, mode: runs.mode, items: s.items, suggestions: s.suggestions, report, ...(attention.length ? { attention } : {}), ...(reportNote ? { reportNote } : {}), ...extra, ...(runId ? { link: `${config.webOrigin}/#/report/${runId}` } : {}) }));
   const text = briefToText(brief);
 
   let discord: BriefResult['sent']['discord'] = 'not_configured';

@@ -16,7 +16,7 @@ export interface Status {
     metricool?: { status: IntegrationStatus; account: string | null; connectUrl: string; scopes: string[] };
     notion?: { status: IntegrationStatus; account: string | null; connectUrl: string; readTools: string[] };
   };
-  realMode: { available: boolean; servers: string[]; skipped: Array<{ id: string; reason: string }> };
+  realMode: { available: boolean; servers: string[]; skipped: Array<{ id: string; reason: string; /** Was connected and stopped working: reconnect. */ broken?: boolean }> };
   /** The server-owned base policy; a run can only be stricter. */
   policy?: { base: DataPolicy; source: 'default' | 'file' | 'recorded' };
 }

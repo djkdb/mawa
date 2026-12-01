@@ -5,6 +5,7 @@ import { ActivityTimeline } from '../components/ActivityTimeline.js';
 import { AgentOffice } from '../components/AgentOffice.js';
 import { ErrorNotice } from '../components/ErrorNotice.js';
 import { GettingStarted } from '../components/GettingStarted.js';
+import { BrokenConnections } from '../components/BrokenConnections.js';
 import { CategoryBoard } from '../components/CategoryBoard.js';
 import { FocusCard } from '../components/FocusCard.js';
 import { PromptPanel } from '../components/PromptPanel.js';
@@ -79,6 +80,7 @@ export function HomePage({ status, state, busy, onRun, reportHref }: { status: S
         )}
       </div>
 
+      <BrokenConnections status={status} />
       <GettingStarted status={status} state={state} busy={busy} onRun={onRun} demoPrompt={DEMO_EXAMPLES[0]?.prompt} realPrompt="이번 주 내 활동이랑 마감, 리뷰 대기 정리해줘." />
 
       {justFinished && (

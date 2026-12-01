@@ -48,7 +48,7 @@ export function McpConnections({ status, events, onDisconnect, onConnectLms }: {
                   <div className="text-sm font-medium text-text">{SERVER_NAME[id]}{hello.get(id) && <span className="ml-2 font-mono text-[11px] font-normal text-text-3">{hello.get(id)}</span>}</div>
                   <div className="tnum truncate text-xs text-text-3">
                     {hello.has(id) ? 'stdio 연결 · ' : ''}도구 {tools}개{used ? ` · 이번 실행 ${used}회 호출` : ''}
-                    {!IS_DEMO_BUILD && (integ === 'connected' ? ` · 연결됨${account ? ` (${account})` : ''}` : integ === 'disconnected' ? ' · 연결 안 됨' : id === 'lms' ? ' · API 업데이트 필요' : ' · OAuth 미설정')}
+                    {!IS_DEMO_BUILD && status?.realMode.skipped.some((s) => s.id === id && s.broken) ? <span className="text-danger"> · 연결이 끊김 — 해제 후 다시 연결</span> : !IS_DEMO_BUILD && (integ === 'connected' ? ` · 연결됨${account ? ` (${account})` : ''}` : integ === 'disconnected' ? ' · 연결 안 됨' : id === 'lms' ? ' · API 업데이트 필요' : ' · OAuth 미설정')}
                   </div>
                 </div>
               </div>

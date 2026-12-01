@@ -24,6 +24,8 @@ export interface BriefInput {
   content?: string[];
   /** Algorithm study (solved.ac), already worded. */
   study?: string[];
+  /** Connections that stopped working (expired token …): shown first, so a quiet gap is never mistaken for "nothing new". */
+  attention?: string[];
   /** Where to read the full report. */
   link?: string;
   /** Why the report part is missing, said instead of silently leaving it out. */
@@ -35,6 +37,7 @@ const day = (d: Date) => d.toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul',
 
 export function composeBrief(i: BriefInput): Brief {
   const sections: BriefSection[] = [];
+  if (i.attention?.length) sections.push({ name: '⚠️ 연결 확인', lines: i.attention.slice(0, 5) });
   const horizon = i.kind === 'weekly' ? 14 : 7;
   const up = upcomingDates(i.items, i.now, horizon);
   if (up.length) sections.push({ name: `커리어·활동 일정 · ${horizon}일`, lines: up.slice(0, 8).map((u) => `${dday(u.days)} ${u.item.title} · ${u.date.label}`) });
