@@ -2,6 +2,7 @@ import { serve } from '@hono/node-server';
 import { createApp, createDeps } from './app.js';
 import { loadConfig, loadDotenv } from './config.js';
 import { startScheduler } from './jarvis/brief.js';
+import { startSpikeWatch } from './jarvis/spike.js';
 
 let config: ReturnType<typeof loadConfig>;
 let deps: Awaited<ReturnType<typeof createDeps>>;
@@ -25,6 +26,7 @@ const server = serve({ fetch: app.fetch, port: config.port, hostname: config.hos
 });
 // Scheduled briefs (JARVIS_BRIEF_TIMES, Asia/Seoul) while this server runs.
 startScheduler({ runs: deps.runs, store: deps.jarvis, config, contributors: deps.briefContributors });
+startSpikeWatch({ runs: deps.runs, store: deps.jarvis, config });
 if (!config.jarvis.briefTimes.length) console.log('[jarvis] scheduled briefs off (JARVIS_BRIEF_TIMES=off)');
 else if (config.jarvis.discordWebhook) console.log(`[jarvis] briefs at ${config.jarvis.briefTimes.join(', ')} KST → Discord`);
 else console.log('[jarvis] scheduled briefs off until DISCORD_WEBHOOK_URL is set (preview: Settings → 자비스 브리핑, or npm run brief -- morning --preview)');

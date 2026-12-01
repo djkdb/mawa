@@ -14,6 +14,8 @@ export interface JarvisState {
   briefsSent: string[];
   /** Notice ids already seen (cbnu-notices). */
   noticesSeen: string[];
+  /** Rising posts already announced: post sourceId → the highest multiple alerted (3, 10, 30). */
+  spikes?: Record<string, number>;
   lastScanAt?: string;
   lastBrief?: { at: string; kind: string; text: string; discord: string };
   /** School notice boards (public list pages or RSS) the user added. */
@@ -61,6 +63,7 @@ export class JarvisStore {
     this.state.handled = this.state.handled.slice(-2000);
     this.state.briefsSent = this.state.briefsSent.slice(-200);
     this.state.noticesSeen = this.state.noticesSeen.slice(-3000);
+    if (this.state.spikes) this.state.spikes = Object.fromEntries(Object.entries(this.state.spikes).slice(-300));
     await this.persist();
     return this.state;
   }

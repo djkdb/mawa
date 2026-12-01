@@ -186,6 +186,7 @@ See [`.env.example`](.env.example). Nothing is hard-coded; `.env` is git-ignored
 | `POLICY_PATH` | server-owned data policy (JSON); a request can only make it stricter |
 | `DISCORD_WEBHOOK_URL` | where briefs go (a secret; Discord or `http://localhost` only) |
 | `JARVIS_BRIEF_TIMES` | brief times in KST, default `08:00,22:00` (first = morning, last on Sunday = weekly); `off` to disable |
+| `JARVIS_SPIKE_FACTOR` | rising-post alert on Discord when a post under 48 h reaches N× the usual reach (Metricool; default 3, `off` to disable) |
 | `JARVIS_STORE_PATH` | tracker, notice boards and brief state, encrypted with `SESSION_ENCRYPTION_KEY` (default `.tokens/jarvis.enc.json`) |
 | `INSTA_AUTO_DIR` | the insta_auto folder; its Metricool snapshot and weekly plan are read, never written |
 | `SOLVEDAC_CLIENT_ID`, `SOLVEDAC_CLIENT_SECRET` | the user's own solved.ac app (backstage.solved.ac → 애플리케이션), required by API v4; the handle is entered in the app |
